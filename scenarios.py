@@ -1,0 +1,97 @@
+"""Rule-based scenario generator (design document, Section 5.3).
+
+Each lever converts cells from one class to another, inside an eligibility
+mask, in a fixed priority order, so the same settings always give the same map.
+"""
+
+from dataclasses import asdict, dataclass
+
+import numpy as np
+
+from grid import ARABLE, CANOPY, DENSE, GRASS, GREEN, LOW, WET, Grid
+
+RESIDENTS_PER_CELL = 120  # new residents housed per converted cell (illustrative)
+EDGE_CAPACITY_CELLS = 70  # edge cells available when growth is unrestricted
+
+
+@dataclass
+class Levers:
+    demand: int = 6000        # new residents to house
+    infill: int = 60          # % of eligible low-density cells densified
+    restrict: int = 50        # % cap on edge growth
+    canopy: int = 15          # % of eligible cells converted to tree canopy
+    roofs: int = 20           # % of eligible roofs greened
+    wetland_ha: int = 60      # ha of farmland restored to wetland
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+@dataclass
+class Scenario:
+    cls: np.ndarray
+    changed: np.ndarray
+    n_infill: int
+    n_edge: int
+    n_canopy: int
+    n_wetland: int
+    unmet_residents: int
+    edge_mask: np.ndarray
+
+
+def _take(cls: np.ndarray, order: np.ndarray, n: int, to: int) -> np.ndarray:
+    """Convert the first n cells of a flat index order and return the cells taken."""
+    taken = order[: max(0, min(n, order.size))]
+    flat = cls.reshape(-1)
+    flat[taken] = to
+    return taken
+
+
+def apply_levers(grid: Grid, lv: Levers) -> Scenario:
+    base = grid.cls
+    cls = base.copy()
+    flat_base = base.reshape(-1)
+    noise = grid.noise.reshape(-1)
+
+    # 1. Infill: low-density cells near the station become dense, nearest first.
+    st = grid.d_station.reshape(-1)
+    cand = np.where((flat_base == LOW) & (st < 7))[0]
+    cand = cand[np.argsort(st[cand], kind="stable")]
+    n_infill = _take(cls, cand, round(cand.size * lv.infill / 100), DENSE).size
+
+    # 2. Fixed housing demand: what infill cannot house goes to the town edge, up to the cap.
+    demand_cells = int(np.ceil(lv.demand / RESIDENTS_PER_CELL))
+    remaining = max(0, demand_cells - n_infill)
+    cap = round(EDGE_CAPACITY_CELLS * (1 - lv.restrict / 100))
+    dc = grid.d_centre.reshape(-1)
+    cand = np.where(np.isin(flat_base, (ARABLE, GRASS)) & (dc >= 8) & (dc < 12))[0]
+    cand = cand[np.argsort(dc[cand], kind="stable")]
+    edge_taken = _take(cls, cand, min(remaining, cap), LOW)
+    n_edge = edge_taken.size
+    unmet = (remaining - n_edge) * RESIDENTS_PER_CELL
+
+    # 3. Tree canopy on urban green and low-density cells not already changed.
+    flat = cls.reshape(-1)
+    cand = np.where(np.isin(flat_base, (GREEN, LOW)) & (flat == flat_base))[0]
+    cand = cand[np.argsort(noise[cand], kind="stable")]
+    n_canopy = _take(cls, cand, round(cand.size * lv.canopy / 100), CANOPY).size
+
+    # 4. Wetland restoration on floodplain farmland, closest to the river first.
+    flat = cls.reshape(-1)
+    dr = grid.d_river.reshape(-1)
+    cand = np.where(np.isin(flat_base, (ARABLE, GRASS)) & (flat == flat_base) & (dr <= 7))[0]
+    cand = cand[np.lexsort((noise[cand], dr[cand]))]
+    n_wetland = _take(cls, cand, int(lv.wetland_ha), WET).size
+
+    edge_mask = np.zeros(base.size, dtype=bool)
+    edge_mask[edge_taken] = True
+    return Scenario(
+        cls=cls,
+        changed=cls != base,
+        n_infill=n_infill,
+        n_edge=n_edge,
+        n_canopy=n_canopy,
+        n_wetland=n_wetland,
+        unmet_residents=int(unmet),
+        edge_mask=edge_mask.reshape(base.shape),
+    )

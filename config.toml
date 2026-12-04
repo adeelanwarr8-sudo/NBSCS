@@ -1,0 +1,10 @@
+# Streamlit theme. For deployment, copy this file to .streamlit/config.toml
+[theme]
+primaryColor = "#1F6B52"
+backgroundColor = "#F4F5F2"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#16211C"
+font = "sans serif"
+
+[server]
+headless = true

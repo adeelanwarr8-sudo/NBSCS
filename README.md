@@ -1,0 +1,59 @@
+# NBS-CarbonSim: user interface (v0.1)
+
+Streamlit interface for NBS-CarbonSim, a spatial decision-support prototype for comparing land-use and nature-based solution (NBS) scenarios. This version implements the full interface from Section 10 of the technical design document, on a synthetic Kristianstad grid.
+
+> **Status:** the interface is complete and working. The numbers behind it are **illustrative placeholders**, not model output. The map is a synthetic 48 × 30 grid of 100 m cells, not real land-cover data.
+
+## Run it
+
+```bash
+pip install -r requirements.txt
+streamlit run app.py
+```
+
+The app applies its own green theme if no Streamlit theme is configured. To use `config.toml` instead (recommended for deployment, including Streamlit Community Cloud):
+
+```bash
+mkdir -p .streamlit && cp config.toml .streamlit/config.toml
+```
+
+Tested with Python 3.13, Streamlit 1.68, Plotly 7.2, NumPy 2.5 and pandas 3.0.
+
+## Files
+
+All files sit in one flat folder.
+
+| File | Purpose |
+| --- | --- |
+| `app.py` | The interface: sidebar controls, header with export, and the four tabs |
+| `grid.py` | Synthetic 100 m analysis grid for the Kristianstad preset; class codes and colours (design doc §5) |
+| `scenarios.py` | Rule-based scenario generator: infill, edge growth with fixed housing demand, canopy, wetlands (§5.3) |
+| `kpis.py` | The eight results, out-of-range check and map layers. **Coefficients are placeholders** (§6–8) |
+| `optimiser.py` | Placeholder search with Pareto front and weighted scoring (§9.5) |
+| `ui.py` | Styling, results cards, legend and the Plotly map |
+| `config.toml` | Streamlit theme; copy to `.streamlit/` for deployment |
+| `requirements.txt` | Python dependencies |
+
+## What works
+
+- **Map and impacts:** four map layers (land cover, heat mitigation, nutrient retention, farmland quality), a swipe slider between baseline and scenario, changed-cell outlines and cell hover details.
+- **Eight results cards:** net carbon flux, change in carbon stock, avoided transport emissions, hot-day air temperature, residents in the hottest 10% of cells, N and P export, quality-weighted arable land lost and greenfield land take. Each card shows a range and is tagged Exact or Emulated.
+- **Warnings:** unhoused residents when infill and edge restriction cannot meet the housing target; out-of-range alert when levers exceed the surrogate's training range.
+- **Accounting settings:** period, GWP set and electric-car share change the results.
+- **Scenarios:** save up to four; Compare evaluates them all with the current settings, with a table, a chart with ranges, and plain-language trade-offs.
+- **Optimise:** runs a search within a land budget, plots the Pareto front, preselects the best weighted option, and loads it into the sidebar or into Compare.
+- **Export:** scenario settings (JSON) and results (CSV). GeoPackage and PDF exports are shown but disabled until real data is connected.
+- **Method:** data sources, how each result is calculated, surrogate performance placeholders and limitations.
+
+## What is still placeholder
+
+| Item | Replaced by |
+| --- | --- |
+| Synthetic grid in `grid.py` | Pipeline grid from NMD, SGU, Jordbruksverket and SCB data (§4–5) |
+| Coefficients in `kpis.py` | Carbon module with cited parameter tables, transport VKT model, farmland weights (§6, §8) |
+| Cooling and nutrient results | Surrogate trained on InVEST Urban Cooling and NDR runs (§7, §9) |
+| `optimiser.py` random search | NSGA-II (`pymoo`) on the surrogate (§9.5) |
+| Stockholm and Custom AOI presets | Preset YAML files and pipeline runs (§12.3) |
+| Values marked [TBD] or [CONFIRM] | Validation results and licence checks (§11, §14) |
+
+Every placeholder is isolated in one module, so each can be swapped without touching `app.py`.

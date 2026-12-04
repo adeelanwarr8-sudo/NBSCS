@@ -1,0 +1,142 @@
+"""Styling, KPI cards and the map figure."""
+
+import html
+
+import numpy as np
+import plotly.graph_objects as go
+
+from grid import CLASS_ORDER, CLASSES, COLS, ROWS, Grid
+from kpis import Kpi, farmland_layer, fmt, heat_layer, retention_layer
+from scenarios import Scenario
+
+GREEN_INK, ORANGE_INK, NEUTRAL_INK = "#1F6B52", "#B5541C", "#16211C"
+HEAT_COLORS = ["#FDF3EA", "#F7D3B5", "#EFA978", "#D9773F", "#A84A16"]
+RET_COLORS = ["#F1F5F4", "#CFE6E1", "#9CCBC2", "#5FA79A", "#2C7A6C"]
+FARM_COLORS = {0: ("Not farmland", "#E3E6E2"), 1: ("Class 1 (top)", "#7A4E1D"),
+               2: ("Class 2", "#B9874A"), 3: ("Class 3", "#E3C68F")}
+
+CSS = """
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap');
+html, body, [class*="css"], .stApp { font-family: Inter, system-ui, sans-serif; }
+.stApp { background: #F4F5F2; color: #16211C; }
+h1, h2, h3 { font-family: 'Space Grotesk', sans-serif !important; color: #16211C; }
+section[data-testid="stSidebar"] { background: #FFFFFF; border-right: 1px solid #DDE1DC; }
+.block-container { padding-top: 3.2rem; max-width: 1480px; }
+.app-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-bottom: 4px; }
+.app-title { font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 24px; }
+.chip-warn { padding: 5px 10px; border-radius: 999px; background: #FBEFE6; color: #8A3D12; font-size: 12px; font-weight: 600; }
+.kpi-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.kpi { background: #FFFFFF; border: 1px solid #DDE1DC; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 3px; }
+.kpi .t { font-size: 12px; color: #3D4842; line-height: 1.3; min-height: 31px; }
+.kpi .v { font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 600; }
+.kpi .u, .kpi .r { font-size: 11.5px; color: #5B6560; }
+.kpi .tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.tag { padding: 2px 8px; border-radius: 999px; font-size: 11px; }
+.tag-mod { background: #EEF0ED; color: #3D4842; }
+.tag-exact { background: #E4EFE9; color: #164F3C; }
+.tag-emu { background: #EEF0F8; color: #2D3F7A; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: #3D4842; }
+.legend span.sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -2px; }
+.small-note { font-size: 12px; color: #5B6560; line-height: 1.45; }
+</style>
+"""
+
+
+def kpi_cards(kpis: list[Kpi], emulated_error: str = "[TBD]") -> str:
+    out = ['<div class="kpi-grid">']
+    for k in kpis:
+        if abs(k.central) < 1e-9:
+            ink = NEUTRAL_INK
+        else:
+            ink = GREEN_INK if (k.central < 0) == k.lower_is_better else ORANGE_INK
+        if k.low == k.high == k.central:
+            rng = k.note or "exact count"
+        else:
+            rng = f"{fmt(k.low, k.decimals)} to {fmt(k.high, k.decimals)}"
+            if k.note:
+                rng += f" · {k.note}"
+        method_tag = ('<span class="tag tag-exact">Exact</span>' if k.method == "Exact"
+                      else f'<span class="tag tag-emu">Emulated · test error {html.escape(emulated_error)}</span>')
+        out.append(
+            f'<div class="kpi"><span class="t">{html.escape(k.title)}</span>'
+            f'<span class="v" style="color:{ink}">{fmt(k.central, k.decimals)}</span>'
+            f'<span class="u">{html.escape(k.unit)}</span><span class="r">{html.escape(rng)}</span>'
+            f'<div class="tags"><span class="tag tag-mod">{html.escape(k.module)}</span>{method_tag}</div></div>'
+        )
+    out.append("</div>")
+    return "".join(out)
+
+
+def legend_html(layer: str) -> str:
+    if layer == "Land cover":
+        items = [(CLASSES[c][0], CLASSES[c][1]) for c in CLASS_ORDER]
+    elif layer == "Heat mitigation (HMI)":
+        items = [("Coolest", HEAT_COLORS[0]), ("", HEAT_COLORS[2]), ("Hottest", HEAT_COLORS[4])]
+    elif layer == "Nutrient retention":
+        items = [("Low retention", RET_COLORS[0]), ("", RET_COLORS[2]), ("High retention", RET_COLORS[4]), ("Water", "#5C93BF")]
+    else:
+        items = [FARM_COLORS[i] for i in (1, 2, 3, 0)]
+    parts = [f'<span><span class="sw" style="background:{c}"></span>{html.escape(n)}</span>' for n, c in items]
+    parts.append('<span><span class="sw" style="box-shadow: inset 0 0 0 2px #16211C"></span>Changed cell</span>')
+    return f'<div class="legend">{"".join(parts)}</div>'
+
+
+def _discrete_scale(colors: list[str]) -> list:
+    n = len(colors)
+    scale = []
+    for i, c in enumerate(colors):
+        scale += [[i / n, c], [(i + 1) / n, c]]
+    return scale
+
+
+def map_figure(grid: Grid, sc: Scenario, layer: str, swipe_pct: int, outline: bool, roofs: int) -> go.Figure:
+    split = int(round(swipe_pct / 100 * COLS))
+    col_idx = np.arange(COLS)[None, :].repeat(ROWS, 0)
+    show_scen = col_idx >= split
+    shown = np.where(show_scen, sc.cls, grid.cls)
+    names = np.vectorize(lambda c: CLASSES[c][0])(shown)
+    changed_txt = np.where(sc.changed & show_scen, "changed in scenario", "unchanged")
+    side = np.where(show_scen, "Scenario", "Baseline")
+    text = np.char.add(np.char.add(np.char.add(side.astype(str), " · "), names.astype(str)),
+                       np.char.add("<br>", changed_txt.astype(str)))
+
+    bg = "#FFFFFF"
+    if layer == "Land cover":
+        idx = np.vectorize(CLASS_ORDER.index)(shown)
+        z = idx + 0.5
+        colors = [CLASSES[c][1] for c in CLASS_ORDER]
+        trace = go.Heatmap(z=z, zmin=0, zmax=len(colors), colorscale=_discrete_scale(colors), showscale=False,
+                           text=text, hovertemplate="%{text}<extra></extra>", xgap=1, ygap=1)
+    elif layer == "Heat mitigation (HMI)":
+        z = np.where(show_scen, heat_layer(grid, sc.cls, roofs), heat_layer(grid, grid.cls, 0))
+        trace = go.Heatmap(z=z, zmin=0, zmax=1, colorscale=[[i / 4, c] for i, c in enumerate(HEAT_COLORS)],
+                           showscale=False, text=text, hovertemplate="%{text}<br>heat index %{z:.2f}<extra></extra>",
+                           xgap=1, ygap=1)
+    elif layer == "Nutrient retention":
+        z = np.where(show_scen, retention_layer(sc.cls), retention_layer(grid.cls))
+        bg = "#5C93BF"  # water cells are blank and show the water colour through
+        trace = go.Heatmap(z=z, zmin=0, zmax=1, colorscale=[[i / 4, c] for i, c in enumerate(RET_COLORS)],
+                           showscale=False, text=text, hovertemplate="%{text}<br>retention %{z:.2f}<extra></extra>",
+                           xgap=1, ygap=1)
+    else:
+        z = np.where(show_scen, farmland_layer(grid, sc.cls), farmland_layer(grid, grid.cls)) + 0.5
+        colors = [FARM_COLORS[i][1] for i in range(4)]
+        trace = go.Heatmap(z=z, zmin=0, zmax=4, colorscale=_discrete_scale(colors), showscale=False,
+                           text=text, hovertemplate="%{text}<extra></extra>", xgap=1, ygap=1)
+
+    fig = go.Figure(trace)
+    if outline:
+        rr, cc = np.where(sc.changed & show_scen)
+        fig.add_trace(go.Scatter(x=cc, y=rr, mode="markers", hoverinfo="skip", showlegend=False,
+                                 marker=dict(symbol="square-open", size=9, color="#16211C", line=dict(width=1.5))))
+    if 0 < split < COLS:
+        fig.add_shape(type="line", x0=split - 0.5, x1=split - 0.5, y0=-0.5, y1=ROWS - 0.5,
+                      line=dict(color="#16211C", width=3))
+        fig.add_annotation(x=split - 0.5, y=-0.5, yshift=12, text="◂ Baseline | Scenario ▸", showarrow=False,
+                           font=dict(size=12, color="#16211C"), bgcolor="#FFFFFF")
+    fig.update_xaxes(visible=False, range=[-0.5, COLS - 0.5], constrain="domain")
+    fig.update_yaxes(visible=False, autorange="reversed", scaleanchor="x", scaleratio=1, constrain="domain")
+    fig.update_layout(margin=dict(l=0, r=0, t=24, b=0), plot_bgcolor=bg, paper_bgcolor="#FFFFFF",
+                      height=440, dragmode=False)
+    return fig
