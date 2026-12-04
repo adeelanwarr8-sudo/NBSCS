@@ -55,7 +55,23 @@ section[data-testid="stSidebar"] { background: #FFFFFF; border-right: 1px solid 
 .cmp-note { background: #FFFFFF; border: 1px solid #DDE1DC; border-radius: 10px; padding: 16px; }
 .cmp-note .h { font-size: 15px; font-weight: 600; color: #16211C; margin-bottom: 6px; }
 .cmp-note .p { font-size: 13px; color: #3D4842; line-height: 1.5; }
-.small-note { font-size: 12px; color: #5B6560; line-height: 1.45; }
+.st-key-opt_left, .st-key-opt_mid, .st-key-opt_right { background: #FFFFFF; border: 1px solid #DDE1DC; border-radius: 12px; padding: 20px; }
+.sec-label { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: #5B6560; font-weight: 600; margin: 2px 0 4px; }
+.card-title { font-family: 'Space Grotesk', sans-serif; font-size: 20px; font-weight: 600; color: #16211C; margin: 0 0 4px; }
+.card-sub { font-size: 13px !important; color: #3D4842; line-height: 1.45; margin: 0 0 6px; }
+.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 6px 0 14px; }
+.tile { background: #F2F8F5; border-radius: 8px; padding: 10px 12px; }
+.tile .l { font-size: 12px; color: #3D4842; }
+.tile .v { font-family: 'Space Grotesk', sans-serif; font-size: 20px; font-weight: 600; color: #1F6B52; }
+.tile .u { font-size: 11.5px; color: #5B6560; }
+.measures-h { font-size: 13px; font-weight: 600; color: #16211C; margin-bottom: 6px; }
+.measures { list-style: none; margin: 0 0 10px !important; padding: 0 !important; }
+.measures li, .measures li span, .measures li b { font-size: 13px !important; margin: 0 !important; line-height: 1.35; }
+.measures li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid #EEF0ED; }
+.measures li:last-child { border-bottom: none; }
+.measures b { font-weight: 600; white-space: nowrap; }
+.foot-note { text-align: center; font-size: 12px !important; color: #5B6560; margin-top: 10px; }
+.small-note { font-size: 12px !important; color: #5B6560; line-height: 1.45; }
 </style>
 """
 
@@ -195,3 +211,20 @@ def notes_html(notes: list[tuple[str, str]]) -> str:
     parts = [f'<div class="cmp-note"><div class="h">{html.escape(h)}</div><div class="p">{html.escape(p)}</div></div>'
              for h, p in notes]
     return f'<div class="cmp-notes">{"".join(parts)}</div>'
+
+
+def selected_panel_html(carbon: float, heat: float, wet: float, trees: float, roofs: float, infill: float,
+                        land: float, budget: int) -> str:
+    return (
+        '<div class="card-title" style="font-size:18px">Selected placement</div>'
+        '<div class="tiles">'
+        f'<div class="tile"><div class="l">Carbon</div><div class="v">{fmt(-carbon)}</div><div class="u">tCO₂e per year</div></div>'
+        f'<div class="tile"><div class="l">Heat relief</div><div class="v">{heat:,.0f}</div><div class="u">residents</div></div>'
+        '</div><div class="measures-h">Measures</div><ul class="measures">'
+        f'<li><span>Wetlands, Helge å floodplain</span><b>{wet:.0f} ha</b></li>'
+        f'<li><span>Street and park trees, hottest blocks</span><b>{trees:.0f} ha</b></li>'
+        f'<li><span>Green roofs, flat roofs in the centre</span><b>{roofs:.0f} ha</b></li>'
+        f'<li><span>Infill near the station</span><b>{infill:.0f}%</b></li>'
+        f'<li><span>Land used</span><b>{land:.0f} of {budget} ha</b></li></ul>'
+        '<p class="small-note">Ranges shown on load. Surrogate test error for this preset: [R² FROM VALIDATION].</p>'
+    )

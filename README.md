@@ -41,7 +41,7 @@ All files sit in one flat folder.
 - **Warnings:** unhoused residents when infill and edge restriction cannot meet the housing target; out-of-range alert when levers exceed the surrogate's training range.
 - **Accounting settings:** period, GWP set and electric-car share change the results.
 - **Scenarios:** save up to four. Compare shows them as cards with their lever settings, an indicator table with coloured values and bars, and plain-language trade-off notes.
-- **Optimise:** runs a search within a land budget, plots the Pareto front, preselects the best weighted option, and loads it into the sidebar or into Compare.
+- **Optimise:** three cards as in the mockup. Set a land budget and objective weights, run the search, then click any green dot on the trade-off chart to inspect that placement. The best weighted option is preselected. "Load as scenario" sets the sidebar levers; "Add to compare" saves it as a scenario.
 - **Export:** scenario settings (JSON) and results (CSV). GeoPackage and PDF exports are shown but disabled until real data is connected.
 - **Method:** data sources, how each result is calculated, surrogate performance placeholders and limitations.
 

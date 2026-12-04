@@ -18,7 +18,8 @@ from grid import COLS, ROWS, build_kristianstad
 from kpis import Accounting, compute_kpis, fmt, out_of_range, phosphorus_export
 from optimiser import search
 from scenarios import Levers, apply_levers
-from ui import CSS, compare_table_html, kpi_cards, legend_html, map_figure, notes_html, scenario_cards_html
+from ui import (CSS, compare_table_html, kpi_cards, legend_html, map_figure, notes_html, scenario_cards_html,
+                selected_panel_html)
 
 st.set_page_config(page_title="NBS-CarbonSim", page_icon="🌿", layout="wide", initial_sidebar_state="expanded")
 # Theme fallback for when config.toml is not in .streamlit/ (see README). Streamlit sends the theme
@@ -239,70 +240,115 @@ with tab_cmp:
                 st.rerun()
 
 # ---------------- tab 3: optimise ----------------
+WEIGHT_KEYS = {"carbon": ("w_carbon", "Carbon", 40), "heat": ("w_heat", "Heat relief", 35),
+               "nutrient": ("w_nutrient", "Nutrient retention", 15), "farmland": ("w_farmland", "Farmland protected", 10)}
+st.session_state.setdefault("opt_budget", 150)
+for _k, (_key, _lbl, _dflt) in WEIGHT_KEYS.items():
+    st.session_state.setdefault(_key, _dflt)
+st.session_state.setdefault("opt_ver", 0)
+
+
+def run_optimiser():
+    weights = {k: st.session_state[key] for k, (key, _, _) in WEIGHT_KEYS.items()}
+    df = search(grid, current_levers(), acc, int(st.session_state["opt_budget"]), weights)
+    st.session_state["opt_df"] = df
+    front = df[df["pareto"]].reset_index(drop=True)
+    st.session_state["opt_sel"] = int(front["score"].idxmax()) if len(front) else 0
+    st.session_state["opt_ver"] += 1  # new chart key clears the old click selection
+
+
+if st.session_state["opt_df"] is None:
+    run_optimiser()
+
 with tab_opt:
-    st.markdown("### Optimise NBS placement")
-    o_left, o_mid, o_right = st.columns([1, 2.2, 1.3], gap="large")
-    with o_left:
-        budget = st.number_input("Land for NBS (ha)", 20, 400, 150, step=10)
+    o_left, o_mid, o_right = st.columns([0.95, 1.95, 1.5], gap="medium")
+
+    with o_left, st.container(key="opt_left"):
+        st.markdown('<div class="sec-label">Budget</div>', unsafe_allow_html=True)
+        st.number_input("Land for NBS (ha)", 20, 400, step=10, key="opt_budget")
         st.text_input("Cost ceiling (MSEK)", value="", placeholder="Not used yet")
-        st.markdown("**Objective weights**")
-        w = {"carbon": st.slider("Carbon", 0, 100, 40), "heat": st.slider("Heat relief", 0, 100, 35),
-             "nutrient": st.slider("Nutrient retention", 0, 100, 15), "farmland": st.slider("Farmland protected", 0, 100, 10)}
-        if st.button("Run optimiser", type="primary", width="stretch"):
-            st.session_state["opt_df"] = search(grid, lv, acc, budget, w)
-        st.caption("Placeholder search over lever settings. The real tool runs NSGA-II on the surrogate.")
+        st.markdown('<div class="sec-label">Objective weights</div>', unsafe_allow_html=True)
+        for _k, (key, lbl, _) in WEIGHT_KEYS.items():
+            st.slider(lbl, 0, 100, key=key)
+        st.button("Run optimiser", type="primary", width="stretch", on_click=run_optimiser)
+        st.caption("Placeholder search over lever settings. The full tool runs NSGA-II on the surrogate.")
 
     df = st.session_state["opt_df"]
-    if df is None or df.empty:
-        o_mid.info("Set a budget and weights, then run the optimiser.")
+    front = df[df["pareto"]].reset_index(drop=True) if df is not None else None
+    chart_key = f"pareto_{st.session_state['opt_ver']}"
+
+    # A click on a Pareto-optimal dot (trace 1) selects it.
+    ev = st.session_state.get(chart_key)
+    try:
+        pts = ev["selection"]["points"] if ev else []
+    except (KeyError, TypeError):
+        pts = []
+    if pts and pts[0].get("curve_number") == 1:
+        st.session_state["opt_sel"] = int(pts[0]["point_index"])
+
+    if front is None or front.empty:
+        with o_mid, st.container(key="opt_mid"):
+            st.info("No feasible placement within this budget. Raise the land budget and run again.")
     else:
-        front = df[df["pareto"]].reset_index(drop=True)
-        labels = [f"Option {i + 1}: carbon {fmt(-r.carbon)} tCO₂e/yr, heat relief {r.heat:,.0f}"
-                  for i, r in front.iterrows()]
-        best_idx = int(front["score"].idxmax())
-        with o_right:
-            choice = st.selectbox("Selected option", range(len(front)), index=best_idx, format_func=lambda i: labels[i])
-            sel = front.iloc[choice]
-            st.caption("Pre-selected: highest weighted score")
-            m1, m2 = st.columns(2)
-            m1.metric("Carbon", f"{fmt(-sel.carbon)}", help="tCO₂e per year")
-            m2.metric("Heat relief", f"{sel.heat:,.0f}", help="residents moved out of the hottest 10% of cells")
-            st.markdown(
-                f"| Measure | Amount |\n|---|---|\n"
-                f"| Wetlands, Helge å floodplain | {sel.wetland_ha:.0f} ha |\n"
-                f"| Tree canopy | {sel.canopy_ha:.0f} ha (+{sel.canopy:.0f}%) |\n"
-                f"| Green roofs | {sel.roof_ha:.0f} ha ({sel.roofs:.0f}%) |\n"
-                f"| Infill near the station | {sel.infill:.0f}% |\n"
-                f"| Land used | {sel.land_ha:.0f} of {budget} ha |")
+        sel_i = min(st.session_state.get("opt_sel", 0), len(front) - 1)
+        sel = front.iloc[sel_i]
+
+        with o_mid, st.container(key="opt_mid"):
+            st.markdown('<div class="card-title">Trade-off: carbon vs. heat relief</div>'
+                        '<p class="card-sub">Each dot is one NBS placement within budget. Dots on the line are '
+                        'Pareto-optimal: no other option beats them on both. Click a green dot to inspect it.</p>',
+                        unsafe_allow_html=True)
+            dom_all = df[~df["pareto"]]
+            dom = dom_all.sample(n=min(40, len(dom_all)), random_state=1)
+            keep = dict(marker=dict(opacity=1))
+            fig = go.Figure()
+            fig.add_trace(go.Scatter(x=dom["carbon"], y=dom["heat"], mode="markers", name="Dominated", legendrank=2,
+                                     marker=dict(color="#B9C1BC", size=8), hoverinfo="skip",
+                                     selected=keep, unselected=keep))
+            fig.add_trace(go.Scatter(x=front["carbon"], y=front["heat"], mode="lines+markers", name="Pareto-optimal", legendrank=1,
+                                     line=dict(color="#1F6B52", width=2, shape="spline"),
+                                     marker=dict(color="#1F6B52", size=11), selected=keep, unselected=keep,
+                                     hovertemplate="Carbon reduction %{x:,.0f} tCO₂e/yr<br>Heat relief %{y:,.0f} residents"
+                                                   "<extra>Click to select</extra>"))
+            fig.add_trace(go.Scatter(x=[sel.carbon], y=[sel.heat], mode="markers", name="Selected", legendrank=3, hoverinfo="skip",
+                                     marker=dict(color="#B5541C", size=13, line=dict(color="#FFFFFF", width=3)),
+                                     selected=keep, unselected=keep))
+            fig.add_trace(go.Scatter(x=[sel.carbon], y=[sel.heat], mode="markers", showlegend=False, hoverinfo="skip",
+                                     marker=dict(symbol="circle-open", color="#B5541C", size=22, line=dict(width=2)),
+                                     selected=keep, unselected=keep))
+            fig.add_annotation(x=sel.carbon, y=sel.heat, yshift=26, text="<b>Selected</b>", showarrow=False,
+                               font=dict(color="#FFFFFF", size=12), bgcolor="#16211C", borderpad=4)
+            fig.update_layout(height=440, margin=dict(l=10, r=10, t=10, b=10), plot_bgcolor="#FFFFFF",
+                              paper_bgcolor="#FFFFFF", clickmode="event+select", dragmode=False,
+                              legend=dict(orientation="h", y=-0.2, x=0, font=dict(size=11)),
+                              xaxis=dict(title="Carbon reduction, tCO₂e per year", gridcolor="#EEF0ED",
+                                         zeroline=False, showline=True, linecolor="#9AA39E"),
+                              yaxis=dict(title="Residents moved out of the hottest 10% of cells", gridcolor="#EEF0ED",
+                                         zeroline=False, showline=True, linecolor="#9AA39E"))
+            st.plotly_chart(fig, key=chart_key, on_select="rerun", selection_mode="points", width="stretch",
+                            config={"displayModeBar": False})
+            st.caption(f"{len(df)} feasible placements within {st.session_state['opt_budget']} ha; "
+                       f"{len(front)} are Pareto-optimal. Showing {len(dom)} of {len(dom_all)} dominated placements.")
+
+        with o_right, st.container(key="opt_right"):
+            st.markdown(selected_panel_html(sel.carbon, sel.heat, sel.wetland_ha, sel.canopy_ha, sel.roof_ha,
+                                            sel.infill, sel.land_ha, int(st.session_state["opt_budget"])),
+                        unsafe_allow_html=True)
 
             def load_selected(row=sel):
                 for key in ("infill", "canopy", "roofs", "wetland_ha"):
                     st.session_state[key] = int(row[key])
 
-            st.button("Load as scenario", on_click=load_selected, type="primary", width="stretch",
+            b1, b2 = st.columns(2)
+            b1.button("Load as scenario", on_click=load_selected, type="primary", width="stretch",
                       help="Sets the sidebar levers to this option.")
-            if st.button("Add to compare", disabled=len(st.session_state["saved"]) >= MAX_SLOTS,
-                         width="stretch"):
-                st.session_state["saved"].append({"name": f"Optimised {choice + 1}", "levers": {
+            if b2.button("Add to compare", disabled=len(st.session_state["saved"]) >= MAX_SLOTS, width="stretch"):
+                st.session_state["saved"].append({"name": f"Optimised {sel_i + 1}", "levers": {
                     **asdict(lv), **{k: int(sel[k]) for k in ("infill", "canopy", "roofs", "wetland_ha")}}})
                 st.rerun()
 
-        with o_mid:
-            fig = go.Figure()
-            dom = df[~df["pareto"]]
-            fig.add_trace(go.Scatter(x=dom["carbon"], y=dom["heat"], mode="markers", name="Dominated",
-                                     marker=dict(color="#B9C1BC", size=8), hoverinfo="skip"))
-            fig.add_trace(go.Scatter(x=front["carbon"], y=front["heat"], mode="lines+markers", name="Pareto-optimal",
-                                     line=dict(color="#1F6B52", width=2), marker=dict(color="#1F6B52", size=10),
-                                     text=labels, hovertemplate="%{text}<extra></extra>"))
-            fig.add_trace(go.Scatter(x=[sel.carbon], y=[sel.heat], mode="markers", name="Selected",
-                                     marker=dict(color="#B5541C", size=16, line=dict(color="#FFFFFF", width=3))))
-            fig.update_layout(height=460, margin=dict(l=10, r=10, t=10, b=10), plot_bgcolor="#FFFFFF",
-                              paper_bgcolor="#FFFFFF", legend=dict(orientation="h", y=-0.15),
-                              xaxis_title="Carbon reduction (tCO₂e per year)",
-                              yaxis_title="Residents moved out of hottest 10% of cells")
-            st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
-            st.caption(f"{len(df)} feasible placements within {budget} ha; {len(front)} are Pareto-optimal.")
+    st.markdown('<p class="foot-note">The optimiser does not choose for planners: it narrows hundreds of placements '
+                'to the ones worth discussing.</p>', unsafe_allow_html=True)
 
 # ---------------- tab 4: method ----------------
 with tab_method:
