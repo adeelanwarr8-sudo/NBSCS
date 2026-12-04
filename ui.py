@@ -38,6 +38,23 @@ section[data-testid="stSidebar"] { background: #FFFFFF; border-right: 1px solid 
 .tag-emu { background: #EEF0F8; color: #2D3F7A; }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: #3D4842; }
 .legend span.sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -2px; }
+.cmp-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 8px 0 16px; }
+.cmp-card { background: #FFFFFF; border: 1px solid #DDE1DC; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 6px; }
+.cmp-card .n { font-family: 'Space Grotesk', sans-serif; font-size: 17px; font-weight: 600; color: #16211C; }
+.cmp-card .d { font-size: 12.5px; color: #3D4842; line-height: 1.45; }
+.cmp-wrap { background: #FFFFFF; border: 1px solid #DDE1DC; border-radius: 12px; overflow-x: auto; margin-bottom: 16px; }
+.cmp-table { width: 100%; min-width: 880px; border-collapse: collapse; font-size: 13px; }
+.cmp-table th { text-align: left; color: #5B6560; font-size: 12px; font-weight: 600; padding: 14px 16px; border-bottom: 1px solid #DDE1DC; }
+.cmp-table td, .cmp-table th[scope=row] { padding: 12px 16px; border-bottom: 1px solid #EEF0ED; vertical-align: top; }
+.cmp-table th[scope=row] { color: #16211C; font-size: 13px; font-weight: 500; }
+.cmp-table .unit { font-size: 11.5px; color: #5B6560; font-weight: 400; margin-top: 2px; }
+.cmp-table .val { font-weight: 600; }
+.cmp-table .track { margin-top: 6px; height: 6px; border-radius: 3px; background: #EEF0ED; }
+.cmp-table .bar { height: 6px; border-radius: 3px; }
+.cmp-notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.cmp-note { background: #FFFFFF; border: 1px solid #DDE1DC; border-radius: 10px; padding: 16px; }
+.cmp-note .h { font-size: 15px; font-weight: 600; color: #16211C; margin-bottom: 6px; }
+.cmp-note .p { font-size: 13px; color: #3D4842; line-height: 1.5; }
 .small-note { font-size: 12px; color: #5B6560; line-height: 1.45; }
 </style>
 """
@@ -140,3 +157,41 @@ def map_figure(grid: Grid, sc: Scenario, layer: str, swipe_pct: int, outline: bo
     fig.update_layout(margin=dict(l=0, r=0, t=24, b=0), plot_bgcolor=bg, paper_bgcolor="#FFFFFF",
                       height=440, dragmode=False)
     return fig
+
+
+SLOT_COLORS = ["#9AA39E", "#5C93BF", "#4F8F5F", "#B5541C"]
+
+
+def scenario_cards_html(cards: list[tuple[str, str]]) -> str:
+    """cards: (name, description); colour follows the slot order."""
+    parts = [f'<div class="cmp-card" style="border-top: 4px solid {SLOT_COLORS[i % 4]}">'
+             f'<span class="n">{html.escape(n)}</span><span class="d">{html.escape(d)}</span></div>'
+             for i, (n, d) in enumerate(cards)]
+    return f'<div class="cmp-cards">{"".join(parts)}</div>'
+
+
+def compare_table_html(names: list[str], rows: list[tuple[str, str, list[float], bool, int]]) -> str:
+    """rows: (indicator, unit, value per scenario, lower_is_better, decimals)."""
+    head = "".join(f'<th scope="col">{html.escape(n)}</th>' for n in names)
+    body = []
+    for title, unit, vals, lower, dec in rows:
+        vmax = max((abs(v) for v in vals), default=0) or 1
+        cells = []
+        for v in vals:
+            if abs(v) < 1e-9:
+                ink, text = "#5B6560", "0"
+            else:
+                ink, text = (GREEN_INK if (v < 0) == lower else ORANGE_INK), fmt(v, dec)
+            width = round(abs(v) / vmax * 100)
+            cells.append(f'<td><div class="val" style="color:{ink}">{text}</div>'
+                         f'<div class="track"><div class="bar" style="width:{width}%;background:{ink}"></div></div></td>')
+        body.append(f'<tr><th scope="row">{html.escape(title)}<div class="unit">{html.escape(unit)}</div></th>'
+                    f'{"".join(cells)}</tr>')
+    return (f'<div class="cmp-wrap"><table class="cmp-table"><thead><tr><th scope="col" style="width:24%">Indicator</th>'
+            f'{head}</tr></thead><tbody>{"".join(body)}</tbody></table></div>')
+
+
+def notes_html(notes: list[tuple[str, str]]) -> str:
+    parts = [f'<div class="cmp-note"><div class="h">{html.escape(h)}</div><div class="p">{html.escape(p)}</div></div>'
+             for h, p in notes]
+    return f'<div class="cmp-notes">{"".join(parts)}</div>'

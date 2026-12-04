@@ -40,7 +40,7 @@ All files sit in one flat folder.
 - **Eight results cards:** net carbon flux, change in carbon stock, avoided transport emissions, hot-day air temperature, residents in the hottest 10% of cells, N and P export, quality-weighted arable land lost and greenfield land take. Each card shows a range and is tagged Exact or Emulated.
 - **Warnings:** unhoused residents when infill and edge restriction cannot meet the housing target; out-of-range alert when levers exceed the surrogate's training range.
 - **Accounting settings:** period, GWP set and electric-car share change the results.
-- **Scenarios:** save up to four; Compare evaluates them all with the current settings, with a table, a chart with ranges, and plain-language trade-offs.
+- **Scenarios:** save up to four. Compare shows them as cards with their lever settings, an indicator table with coloured values and bars, and plain-language trade-off notes.
 - **Optimise:** runs a search within a land budget, plots the Pareto front, preselects the best weighted option, and loads it into the sidebar or into Compare.
 - **Export:** scenario settings (JSON) and results (CSV). GeoPackage and PDF exports are shown but disabled until real data is connected.
 - **Method:** data sources, how each result is calculated, surrogate performance placeholders and limitations.

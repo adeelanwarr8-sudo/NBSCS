@@ -61,7 +61,7 @@ def compute_kpis(grid: Grid, sc: Scenario, lv: Levers, acc: Accounting) -> list[
     cool = -(n_can * 0.012 + lv.roofs * 0.006 + n_wet * 0.001)
     hot = -(n_can * 40 + lv.roofs * 12)
     n_exp = -n_wet * 35.0
-    p_exp = -n_wet * 1.2
+    p_exp = phosphorus_export(sc)
 
     # Farmland (Section 8.2).
     q = grid.quality[sc.edge_mask]
@@ -84,6 +84,11 @@ def compute_kpis(grid: Grid, sc: Scenario, lv: Levers, acc: Accounting) -> list[
           "Farmland", "Exact", True, 1, note="Class 1 = 1.0, 2 = 0.7, 3 = 0.4"),
         k("take", "Greenfield land take", float(n_edge), 1.0, 1.0, "ha built on non-built land", "Farmland", "Exact", True),
     ]
+
+
+def phosphorus_export(sc: Scenario) -> float:
+    """kg P per year change (emulated by the NDR surrogate in the real tool)."""
+    return -sc.n_wetland * 1.2
 
 
 def out_of_range(lv: Levers) -> list[str]:

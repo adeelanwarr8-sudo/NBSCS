@@ -15,20 +15,27 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from grid import COLS, ROWS, build_kristianstad
-from kpis import Accounting, compute_kpis, fmt, out_of_range
+from kpis import Accounting, compute_kpis, fmt, out_of_range, phosphorus_export
 from optimiser import search
 from scenarios import Levers, apply_levers
-from ui import CSS, kpi_cards, legend_html, map_figure
+from ui import CSS, compare_table_html, kpi_cards, legend_html, map_figure, notes_html, scenario_cards_html
 
 st.set_page_config(page_title="NBS-CarbonSim", page_icon="🌿", layout="wide", initial_sidebar_state="expanded")
-# Theme fallback for when config.toml is not in .streamlit/ (see README).
-for _opt, _val in {"theme.primaryColor": "#1F6B52", "theme.backgroundColor": "#F4F5F2",
-                   "theme.secondaryBackgroundColor": "#FFFFFF", "theme.textColor": "#16211C"}.items():
+# Theme fallback for when config.toml is not in .streamlit/ (see README). Streamlit sends the theme
+# when a session starts, so after setting it the first run reruns once to pick it up.
+_THEME = {"theme.primaryColor": "#1F6B52", "theme.backgroundColor": "#F4F5F2",
+          "theme.secondaryBackgroundColor": "#FFFFFF", "theme.textColor": "#16211C"}
+_changed = False
+for _opt, _val in _THEME.items():
     try:
         if st.get_option(_opt) is None:
             st._config.set_option(_opt, _val)
+            _changed = True
     except Exception:
         pass
+if _changed and not st.session_state.get("_theme_rerun"):
+    st.session_state["_theme_rerun"] = True
+    st.rerun()
 st.markdown(CSS, unsafe_allow_html=True)
 
 LEVER_KEYS = ["demand", "infill", "restrict", "canopy", "roofs", "wetland_ha"]
@@ -165,55 +172,71 @@ with tab_map:
                     unsafe_allow_html=True)
 
 # ---------------- tab 2: compare ----------------
+SHORT = {"flux": "carbon flux", "stock": "carbon stock", "avoided": "avoided car travel", "cool": "cooling",
+         "hot": "heat relief", "nexp": "nutrient retention", "qloss": "farmland protection", "take": "land take"}
+
+
+def lever_summary(d: dict | None) -> str:
+    if not d:
+        return "Current land cover. No new interventions."
+    return (f"Infill {d['infill']}%, edge restriction {d['restrict']}%, canopy +{d['canopy']}%, "
+            f"green roofs {d['roofs']}%, wetlands {d['wetland_ha']} ha.")
+
+
 with tab_cmp:
-    st.markdown("### Compare scenarios · Kristianstad")
-    st.caption("Each scenario is evaluated with the current accounting settings. Changes are against the baseline.")
+    saved_list = st.session_state["saved"]
     results = []
-    for s in st.session_state["saved"]:
+    for s in saved_list:
         lvs = Levers(**s["levers"]) if s["levers"] else None
         s_sc, s_k = evaluate(grid, lvs, acc)
         results.append((s, s_sc, s_k))
-
-    rows = {}
-    for s, s_sc, s_k in results:
-        for k in s_k:
-            rows.setdefault(f"{k.title} ({k.unit.split(' (')[0]})", {})[s["name"]] = fmt(k.central, k.decimals)
-        rows.setdefault("Residents not housed", {})[s["name"]] = f"{s_sc.unmet_residents:,}"
-    st.dataframe(pd.DataFrame(rows).T, width="stretch")
-
-    kpi_titles = [k.title for k in kpis]
-    pick = st.selectbox("Chart an indicator", kpi_titles, index=0)
     names = [s["name"] for s, _, _ in results]
-    vals = [next(k.central for k in s_k if k.title == pick) for _, _, s_k in results]
-    lows = [next(k.low for k in s_k if k.title == pick) for _, _, s_k in results]
-    highs = [next(k.high for k in s_k if k.title == pick) for _, _, s_k in results]
-    bar = go.Figure(go.Bar(x=names, y=vals, marker_color="#1F6B52",
-                           error_y=dict(type="data", symmetric=False,
-                                        array=[h - v for h, v in zip(highs, vals)],
-                                        arrayminus=[v - lo for v, lo in zip(vals, lows)], color="#5B6560")))
-    bar.update_layout(height=320, margin=dict(l=10, r=10, t=10, b=10), plot_bgcolor="#FFFFFF",
-                      paper_bgcolor="#FFFFFF", yaxis_title=next(k.unit for k in kpis if k.title == pick))
-    st.plotly_chart(bar, width="stretch", config={"displayModeBar": False})
 
-    # Plain-language trade-offs, derived from the table.
-    scen_only = [(s["name"], {k.key: k.central for k in s_k}) for s, _, s_k in results if s["levers"]]
-    if len(scen_only) >= 2:
-        best = lambda key, lower: min(scen_only, key=lambda x: x[1][key] if lower else -x[1][key])[0]
-        notes = [
-            f"**{best('avoided', False)}** avoids the most car-travel emissions.",
-            f"**{best('hot', True)}** moves the most residents out of the hottest cells.",
-            f"**{best('nexp', True)}** cuts the most nitrogen to Hanöbukten.",
-            f"**{best('take', True)}** builds on the least land at the town edge.",
-        ]
-        st.markdown("#### Trade-offs\n" + "\n".join(f"- {n}" for n in notes))
+    st.markdown("### Compare scenarios · Kristianstad")
+    st.caption(f"All {len(results)} scenarios aim to house {lv.demand:,} new residents by 2040 "
+               "(any shortfall shows under Residents not housed). Changes are shown against the baseline.")
+    st.markdown(scenario_cards_html([(s["name"], lever_summary(s["levers"])) for s, _, _ in results]),
+                unsafe_allow_html=True)
 
-    removable = [s["name"] for s in st.session_state["saved"] if s["levers"]]
+    table_rows = []
+    for idx, k0 in enumerate(results[0][2]):
+        vals = [s_k[idx].central for _, _, s_k in results]
+        title = {"nexp": "Nitrogen export to Hanöbukten"}.get(k0.key, k0.title)
+        table_rows.append((title, k0.unit, vals, k0.lower_is_better, k0.decimals))
+        if k0.key == "nexp":
+            table_rows.append(("Phosphorus export", "kg P per year",
+                               [phosphorus_export(s_sc) for _, s_sc, _ in results], True, 0))
+    table_rows.append(("Residents not housed", "persons", [float(s_sc.unmet_residents) for _, s_sc, _ in results], True, 0))
+    st.markdown(compare_table_html(names, table_rows), unsafe_allow_html=True)
+
+    # Plain-language trade-offs: what each scenario leads and trails on, among the non-baseline scenarios.
+    scen = [(s["name"], {k.key: (k.central, k.lower_is_better) for k in s_k}) for s, _, s_k in results if s["levers"]]
+    notes = []
+    if len(scen) >= 2:
+        for name, vals in scen:
+            gaps = {}
+            for key in SHORT:
+                col = [v[key][0] if not v[key][1] else -v[key][0] for _, v in scen]  # higher = better
+                lo, hi = min(col), max(col)
+                mine = vals[key][0] if not vals[key][1] else -vals[key][0]
+                gaps[key] = (mine - lo) / (hi - lo) if hi > lo else 0.5
+            best = max(gaps, key=gaps.get)
+            worst = min(gaps, key=gaps.get)
+            notes.append((f"{name}: best on {SHORT[best]}, weakest on {SHORT[worst]}",
+                          f"Among the compared scenarios, {name} does best on {SHORT[best]} "
+                          f"({fmt(vals[best][0])}) and least well on {SHORT[worst]} ({fmt(vals[worst][0])})."))
+        st.markdown(notes_html(notes), unsafe_allow_html=True)
+    else:
+        st.info("Save at least two scenarios to see their trade-offs.")
+
+    removable = [s["name"] for s in saved_list if s["levers"]]
     if removable:
-        rc1, rc2 = st.columns([3, 1])
-        to_remove = rc1.selectbox("Remove a scenario", removable)
-        if rc2.button("Remove", width="stretch"):
-            st.session_state["saved"] = [s for s in st.session_state["saved"] if s["name"] != to_remove]
-            st.rerun()
+        with st.expander("Manage scenarios"):
+            rc1, rc2 = st.columns([3, 1])
+            to_remove = rc1.selectbox("Remove a scenario", removable)
+            if rc2.button("Remove", width="stretch"):
+                st.session_state["saved"] = [s for s in saved_list if s["name"] != to_remove]
+                st.rerun()
 
 # ---------------- tab 3: optimise ----------------
 with tab_opt:
