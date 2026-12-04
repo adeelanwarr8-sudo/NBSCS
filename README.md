@@ -26,6 +26,10 @@ All files sit in one flat folder.
 | File | Purpose |
 | --- | --- |
 | `app.py` | The interface: sidebar controls, header with export, and the four tabs |
+| `aoi.py` | Study areas: the two presets and the rules for custom areas |
+| `aoi_stockholm_municipality.geojson` | Stockholm preset: the whole municipality (SCB boundary) |
+| `aoi_kristianstad_municipality.geojson` | Kristianstad municipality boundary (SCB), used to check custom areas |
+| `aoi_kristianstad_core.geojson` | Kristianstad preset: town, Araslövssjön, Hammarsjön and the farmland edge, about 167 km² |
 | `grid.py` | Synthetic 100 m analysis grid for the Kristianstad preset; class codes and colours (design doc §5) |
 | `scenarios.py` | Rule-based scenario generator: infill, edge growth with fixed housing demand, canopy, wetlands (§5.3) |
 | `kpis.py` | The eight results, out-of-range check and map layers. **Coefficients are placeholders** (§6–8) |
@@ -33,6 +37,18 @@ All files sit in one flat folder.
 | `ui.py` | Styling, results cards, legend and the Plotly map |
 | `config.toml` | Streamlit theme; copy to `.streamlit/` for deployment |
 | `requirements.txt` | Python dependencies |
+
+## Study areas
+
+| Option | Area | Cells (100 m) |
+| --- | --- | --- |
+| Stockholm (whole municipality) | 176 km² | about 17,600 |
+| Kristianstad (core area) | 167 km² | about 16,700 |
+| Custom area | 1–50 km² on the public demo, up to 250 km² on a server | up to 5,000 or 25,000 |
+
+Custom areas (GeoJSON, GeoPackage or zipped shapefile) must lie within Stockholm or Kristianstad municipality. Parts outside are clipped off and reported; areas entirely outside are refused. The longest side may be at most 25 km. A 200 m tolerance applies at the boundary, because the SCB boundaries are simplified. Set the environment variable `NBS_DEPLOYMENT=server` to use the 250 km² limit.
+
+Municipal boundaries: SCB. Basemap: © OpenStreetMap contributors.
 
 ## What works
 
@@ -53,7 +69,7 @@ All files sit in one flat folder.
 | Coefficients in `kpis.py` | Carbon module with cited parameter tables, transport VKT model, farmland weights (§6, §8) |
 | Cooling and nutrient results | Surrogate trained on InVEST Urban Cooling and NDR runs (§7, §9) |
 | `optimiser.py` random search | NSGA-II (`pymoo`) on the surrogate (§9.5) |
-| Stockholm and Custom AOI presets | Preset YAML files and pipeline runs (§12.3) |
+| Synthetic grid under every study area | Real 100 m grid cut from the municipality-wide grid (plan step 2) |
 | Values marked [TBD] or [CONFIRM] | Validation results and licence checks (§11, §14) |
 
 Every placeholder is isolated in one module, so each can be swapped without touching `app.py`.

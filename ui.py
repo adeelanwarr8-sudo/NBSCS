@@ -228,3 +228,38 @@ def selected_panel_html(carbon: float, heat: float, wet: float, trees: float, ro
         f'<li><span>Land used</span><b>{land:.0f} of {budget} ha</b></li></ul>'
         '<p class="small-note">Ranges shown on load. Surrogate test error for this preset: [R² FROM VALIDATION].</p>'
     )
+
+
+def _rings(geom):
+    """Exterior and interior rings of a (Multi)Polygon as lon/lat lists separated by None."""
+    lons, lats = [], []
+    polys = getattr(geom, "geoms", [geom])
+    for p in polys:
+        for ring in [p.exterior, *p.interiors]:
+            xs, ys = ring.xy
+            lons += list(xs) + [None]
+            lats += list(ys) + [None]
+    return lons, lats
+
+
+def study_area_map(study, municipality_geom) -> go.Figure:
+    """Real basemap (OpenStreetMap) with the municipality outline and the study area."""
+    import geopandas as gpd
+    muni = gpd.GeoSeries([municipality_geom], crs=3006).to_crs(4326).iloc[0]
+    area = gpd.GeoSeries([study.geometry], crs=3006).to_crs(4326).iloc[0]
+    fig = go.Figure()
+    lon, lat = _rings(muni)
+    fig.add_trace(go.Scattermap(lon=lon, lat=lat, mode="lines", name=f"{study.municipality} municipality",
+                                line=dict(color="#3D4842", width=2), hoverinfo="skip"))
+    lon, lat = _rings(area)
+    fig.add_trace(go.Scattermap(lon=lon, lat=lat, mode="lines", fill="toself", name="Study area",
+                                fillcolor="rgba(31,107,82,0.18)", line=dict(color="#1F6B52", width=3),
+                                hoverinfo="skip"))
+    minx, miny, maxx, maxy = area.bounds
+    span = max(maxx - minx, (maxy - miny) * 1.8)
+    zoom = float(np.clip(np.log2(360 / max(span, 1e-4)) - 0.6, 3, 15))
+    fig.update_layout(map=dict(style="open-street-map", center=dict(lon=(minx + maxx) / 2, lat=(miny + maxy) / 2),
+                               zoom=zoom),
+                      margin=dict(l=0, r=0, t=0, b=0), height=360,
+                      legend=dict(orientation="h", y=0.02, x=0.01, bgcolor="rgba(255,255,255,0.85)"))
+    return fig

@@ -14,11 +14,13 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+import aoi
+
 from grid import COLS, ROWS, build_kristianstad
 from kpis import Accounting, compute_kpis, fmt, out_of_range, phosphorus_export
 from optimiser import search
 from scenarios import Levers, apply_levers
-from ui import (CSS, compare_table_html, kpi_cards, legend_html, map_figure, notes_html, scenario_cards_html,
+from ui import (CSS, study_area_map, compare_table_html, kpi_cards, legend_html, map_figure, notes_html, scenario_cards_html,
                 selected_panel_html)
 
 st.set_page_config(page_title="NBS-CarbonSim", page_icon="🌿", layout="wide", initial_sidebar_state="expanded")
@@ -46,6 +48,11 @@ PRESETS = {
     "Green corridor": Levers(infill=20, restrict=0, canopy=30, roofs=40, wetland_ha=120),
 }
 MAX_SLOTS = 4
+
+
+@st.cache_resource
+def get_preset(name: str):
+    return aoi.preset(name)
 
 
 @st.cache_resource
@@ -79,10 +86,27 @@ init_state()
 # ---------------- sidebar: controls ----------------
 with st.sidebar:
     st.markdown("### Study area")
-    area = st.radio("Study area", ["Stockholm", "Kristianstad", "Custom AOI"], index=1, horizontal=True,
-                    label_visibility="collapsed")
-    if area != "Kristianstad":
-        st.info(f"The {area} preset is not loaded yet. Showing Kristianstad.")
+    area_choice = st.radio("Study area", ["Stockholm", "Kristianstad", "Custom area"], index=1, horizontal=True,
+                           label_visibility="collapsed")
+    if area_choice == "Custom area":
+        st.caption(f"Must lie within Stockholm or Kristianstad municipality; {aoi.MIN_KM2:g}–"
+                   f"{aoi.MAX_KM2[aoi.deployment()]:g} km².")
+        upload = st.file_uploader("Upload an area (GeoJSON, GeoPackage or zipped shapefile)",
+                                  type=["geojson", "json", "gpkg", "zip"])
+        study = None
+        if upload is not None:
+            try:
+                study = aoi.validate_custom(aoi.read_upload(upload.name, upload.getvalue()))
+            except Exception as exc:  # unreadable file
+                study = aoi.AoiResult(ok=False, messages=[("error", f"Could not read the file: {exc}")])
+            for level, text in study.messages:
+                getattr(st, level)(text)
+        if study is None or not study.ok:
+            study = aoi.preset("Kristianstad")
+            st.caption("Showing the Kristianstad preset until a valid area is uploaded.")
+    else:
+        study = get_preset(area_choice)
+    st.caption(f"{study.municipality} · {study.area_km2:,.0f} km² · about {study.cells:,} cells")
     st.number_input("New residents to house by 2040", min_value=0, max_value=12000, step=500, key="demand")
 
     st.markdown("### Growth levers")
@@ -126,7 +150,8 @@ with head_l:
                 '<span class="chip-warn">Illustrative values · not model output</span></div>', unsafe_allow_html=True)
 with head_r:
     with st.popover("Export", width="stretch"):
-        settings = {"study_area": "Kristianstad", "levers": asdict(lv), "accounting": asdict(acc),
+        settings = {"study_area": {"municipality": study.municipality, "area_km2": round(study.area_km2, 2),
+                                   "type": "custom" if area_choice == "Custom area" else "preset"}, "levers": asdict(lv), "accounting": asdict(acc),
                     "exported": date.today().isoformat(), "engine": "v0.1 (illustrative)"}
         st.download_button("Scenario settings (JSON)", json.dumps(settings, indent=2), "nbs_carbonsim_scenario.json",
                            "application/json", width="stretch")
@@ -143,13 +168,18 @@ tab_map, tab_cmp, tab_opt, tab_method = st.tabs(["Map and impacts", "Compare", "
 
 # ---------------- tab 1: map and impacts ----------------
 with tab_map:
+    with st.expander(f"Study area · {study.municipality} · {study.area_km2:,.0f} km²", expanded=True):
+        st.plotly_chart(study_area_map(study, aoi.municipality(study.municipality)), width="stretch",
+                        config={"displayModeBar": False, "scrollZoom": True})
+        st.caption("Basemap © OpenStreetMap contributors. Municipal boundaries: SCB. "
+                   "The analysis grid below is still synthetic demo data; the real 100 m grid replaces it in step 2.")
     left, right = st.columns([1.75, 1], gap="large")
     with left:
         c1, c2 = st.columns([1.3, 1])
         layer = c1.selectbox("Layer", ["Land cover", "Heat mitigation (HMI)", "Nutrient retention", "Farmland quality"])
         outline = c2.checkbox("Outline changed cells", value=True)
         swipe = st.slider("Swipe: baseline on the left, scenario on the right", 0, 100, 50, step=2)
-        st.markdown(f"#### Kristianstad · {layer.lower()}")
+        st.markdown(f"#### Demo grid · {layer.lower()}")
         st.caption(f"100 m grid ({COLS} × {ROWS} cells, synthetic) · {int(sc.changed.sum())} cells changed in this scenario")
         st.plotly_chart(map_figure(grid, sc, layer, swipe, outline, lv.roofs), width="stretch",
                         config={"displayModeBar": False})
@@ -193,7 +223,7 @@ with tab_cmp:
         results.append((s, s_sc, s_k))
     names = [s["name"] for s, _, _ in results]
 
-    st.markdown("### Compare scenarios · Kristianstad")
+    st.markdown(f"### Compare scenarios · {study.municipality}")
     st.caption(f"All {len(results)} scenarios aim to house {lv.demand:,} new residents by 2040 "
                "(any shortfall shows under Residents not housed). Changes are shown against the baseline.")
     st.markdown(scenario_cards_html([(s["name"], lever_summary(s["levers"])) for s, _, _ in results]),
@@ -352,7 +382,7 @@ with tab_opt:
 
 # ---------------- tab 4: method ----------------
 with tab_method:
-    st.markdown("### Method · Kristianstad preset")
+    st.markdown(f"### Method · {study.municipality}")
     st.caption("Engine v0.1 · parameters v0.1 · surrogate not yet trained")
     m_left, m_right = st.columns([1.6, 1], gap="large")
     with m_left:
