@@ -29,7 +29,8 @@ All files sit in one flat folder.
 | `aoi.py` | Study areas: the two presets and the rules for custom areas |
 | `aoi_stockholm_municipality.geojson` | Stockholm preset: the whole municipality (SCB boundary) |
 | `aoi_kristianstad_municipality.geojson` | Kristianstad municipality boundary (SCB), used to check custom areas |
-| `aoi_kristianstad_core.geojson` | Kristianstad preset: town, Araslövssjön, Hammarsjön and the farmland edge, about 167 km² |
+| `aoi_kristianstad_core.geojson` | Kristianstad preset (core): SCB urban area + 2 km buffer, united with the Helge å Ramsar site, clipped to the municipality; 180 km² |
+| `make_kristianstad_core.py` | Rebuilds the core from the SCB urban-area and Naturvårdsverket Ramsar files (not stored in the repository) |
 | `grid.py` | Synthetic 100 m analysis grid for the Kristianstad preset; class codes and colours (design doc §5) |
 | `scenarios.py` | Rule-based scenario generator: infill, edge growth with fixed housing demand, canopy, wetlands (§5.3) |
 | `kpis.py` | The eight results, out-of-range check and map layers. **Coefficients are placeholders** (§6–8) |
@@ -43,12 +44,12 @@ All files sit in one flat folder.
 | Option | Area | Cells (100 m) |
 | --- | --- | --- |
 | Stockholm (whole municipality) | 176 km² | about 17,600 |
-| Kristianstad (core area) | 167 km² | about 16,700 |
+| Kristianstad (core area) | 180 km² | about 18,000 |
 | Custom area | 1–50 km² on the public demo, up to 250 km² on a server | up to 5,000 or 25,000 |
 
 Custom areas (GeoJSON, GeoPackage or zipped shapefile) must lie within Stockholm or Kristianstad municipality. Parts outside are clipped off and reported; areas entirely outside are refused. The longest side may be at most 25 km. A 200 m tolerance applies at the boundary, because the SCB boundaries are simplified. Set the environment variable `NBS_DEPLOYMENT=server` to use the 250 km² limit.
 
-Municipal boundaries: SCB. Basemap: © OpenStreetMap contributors.
+Municipal and urban-area boundaries: SCB. Ramsar site: Naturvårdsverket. Basemap: © OpenStreetMap contributors; satellite imagery: Esri World Imagery.
 
 ## What works
 

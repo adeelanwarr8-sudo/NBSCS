@@ -2,8 +2,8 @@
 
 Presets
 - Stockholm: the whole municipality (SCB boundary).
-- Kristianstad: the core area (town, Araslövssjön, Hammarsjön and the farmland
-  edge), clipped to the municipality.
+- Kristianstad: the core area = SCB urban area + 2 km buffer, united with the
+  Helge å Ramsar site, clipped to the municipality (see make_kristianstad_core.py).
 
 Custom areas must lie inside Stockholm or Kristianstad municipality.
 Parts outside are clipped off; areas entirely outside are refused.

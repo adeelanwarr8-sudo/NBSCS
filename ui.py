@@ -242,7 +242,11 @@ def _rings(geom):
     return lons, lats
 
 
-def study_area_map(study, municipality_geom) -> go.Figure:
+SATELLITE_TILES = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+SATELLITE_CREDIT = "Imagery: Esri, Maxar, Earthstar Geographics and the GIS user community"
+
+
+def study_area_map(study, municipality_geom, basemap: str = "Map") -> go.Figure:
     """Real basemap (OpenStreetMap) with the municipality outline and the study area."""
     import geopandas as gpd
     muni = gpd.GeoSeries([municipality_geom], crs=3006).to_crs(4326).iloc[0]
@@ -258,8 +262,17 @@ def study_area_map(study, municipality_geom) -> go.Figure:
     minx, miny, maxx, maxy = area.bounds
     span = max(maxx - minx, (maxy - miny) * 1.8)
     zoom = float(np.clip(np.log2(360 / max(span, 1e-4)) - 0.6, 3, 15))
-    fig.update_layout(map=dict(style="open-street-map", center=dict(lon=(minx + maxx) / 2, lat=(miny + maxy) / 2),
-                               zoom=zoom),
+    centre = dict(lon=(minx + maxx) / 2, lat=(miny + maxy) / 2)
+    if basemap == "Satellite":
+        map_cfg = dict(style="white-bg", center=centre, zoom=zoom,
+                       layers=[dict(sourcetype="raster", source=[SATELLITE_TILES], below="traces",
+                                    sourceattribution=SATELLITE_CREDIT)])
+        fig.update_traces(selector=dict(name=f"{study.municipality} municipality"), line=dict(color="#FFFFFF", width=2))
+        fig.update_traces(selector=dict(name="Study area"), line=dict(color="#FFD84D", width=3),
+                          fillcolor="rgba(255,216,77,0.15)")
+    else:
+        map_cfg = dict(style="open-street-map", center=centre, zoom=zoom)
+    fig.update_layout(map=map_cfg,
                       margin=dict(l=0, r=0, t=0, b=0), height=360,
                       legend=dict(orientation="h", y=0.02, x=0.01, bgcolor="rgba(255,255,255,0.85)"))
     return fig

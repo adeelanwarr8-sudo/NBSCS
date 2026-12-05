@@ -169,9 +169,11 @@ tab_map, tab_cmp, tab_opt, tab_method = st.tabs(["Map and impacts", "Compare", "
 # ---------------- tab 1: map and impacts ----------------
 with tab_map:
     with st.expander(f"Study area · {study.municipality} · {study.area_km2:,.0f} km²", expanded=True):
-        st.plotly_chart(study_area_map(study, aoi.municipality(study.municipality)), width="stretch",
+        basemap = st.radio("Basemap", ["Map", "Satellite"], horizontal=True, key="basemap")
+        st.plotly_chart(study_area_map(study, aoi.municipality(study.municipality), basemap), width="stretch",
                         config={"displayModeBar": False, "scrollZoom": True})
-        st.caption("Basemap © OpenStreetMap contributors. Municipal boundaries: SCB. "
+        credit = ("Imagery: Esri World Imagery" if basemap == "Satellite" else "Basemap © OpenStreetMap contributors")
+        st.caption(f"{credit}. Municipal boundaries: SCB. "
                    "The analysis grid below is still synthetic demo data; the real 100 m grid replaces it in step 2.")
     left, right = st.columns([1.75, 1], gap="large")
     with left:
