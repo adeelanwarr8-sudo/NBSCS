@@ -270,9 +270,11 @@ def study_area_map(study, municipality_geom, basemap: str = "Map") -> go.Figure:
         fig.update_traces(selector=dict(name=f"{study.municipality} municipality"), line=dict(color="#FFFFFF", width=2))
         fig.update_traces(selector=dict(name="Study area"), line=dict(color="#FFD84D", width=3),
                           fillcolor="rgba(255,216,77,0.15)")
+        legend_style = dict(bgcolor="rgba(22,33,28,0.75)", font=dict(color="#FFFFFF"))
     else:
         map_cfg = dict(style="open-street-map", center=centre, zoom=zoom)
+        legend_style = dict(bgcolor="rgba(255,255,255,0.85)")
     fig.update_layout(map=map_cfg,
                       margin=dict(l=0, r=0, t=0, b=0), height=360,
-                      legend=dict(orientation="h", y=0.02, x=0.01, bgcolor="rgba(255,255,255,0.85)"))
+                      legend=dict(orientation="h", y=0.02, x=0.01, **legend_style))
     return fig
