@@ -106,6 +106,7 @@ init_state()
 with st.sidebar:
     st.markdown("### Study area")
     area_choice = st.radio("Study area", ["Stockholm", "Kristianstad", "Custom area"], index=1, horizontal=True,
+                           format_func=lambda s: "Stockholm municipality" if s == "Stockholm" else s,
                            label_visibility="collapsed")
     if area_choice == "Custom area":
         st.caption(f"Must lie within Stockholm or Kristianstad municipality; {aoi.MIN_KM2:g}–"
@@ -194,7 +195,7 @@ with tab_map:
         with left:
             c1, c2, c3 = st.columns([1.3, 1, 1])
             layer = c1.selectbox("Layer", ["Land cover", "Heat mitigation (HMI)", "Nutrient retention", "Farmland quality"])
-            basemap = c2.radio("Basemap", ["Map", "Satellite"], horizontal=True, key="basemap")
+            basemap = c2.radio("Basemap", ["Map", "Satellite"], index=1, horizontal=True, key="basemap")
             outline = c3.checkbox("Outline changed cells", value=True)
             s1, s2 = st.columns([3, 1])
             swipe = s1.slider("Swipe: baseline on the left, scenario on the right", 0, 100, 50, step=2)
@@ -210,7 +211,7 @@ with tab_map:
             st.caption(f"{credit}. Land cover: NMD2023 v2.1, Naturvårdsverket (CC0). Boundaries: SCB, Naturvårdsverket.")
     else:
         with st.expander(f"Study area · {study.municipality} · {study.area_km2:,.0f} km²", expanded=True):
-            basemap = st.radio("Basemap", ["Map", "Satellite"], horizontal=True, key="basemap")
+            basemap = st.radio("Basemap", ["Map", "Satellite"], index=1, horizontal=True, key="basemap")
             st.plotly_chart(study_area_map(study, aoi.municipality(study.municipality), basemap), width="stretch",
                             config={"displayModeBar": False, "scrollZoom": True})
             credit = ("Imagery: Esri World Imagery" if basemap == "Satellite" else "Basemap © OpenStreetMap contributors")
