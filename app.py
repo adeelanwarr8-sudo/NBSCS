@@ -16,11 +16,11 @@ import streamlit as st
 
 import aoi
 
-from grid import COLS, ROWS, build_kristianstad
+from grid import COLS, ROWS, build_kristianstad, load_real_grid
 from kpis import Accounting, compute_kpis, fmt, out_of_range, phosphorus_export
 from optimiser import search
 from scenarios import Levers, apply_levers
-from ui import (CSS, study_area_map, compare_table_html, kpi_cards, legend_html, map_figure, notes_html, scenario_cards_html,
+from ui import (CSS, real_grid_map, study_area_map, compare_table_html, kpi_cards, legend_html, map_figure, notes_html, scenario_cards_html,
                 selected_panel_html)
 
 st.set_page_config(page_title="NBS-CarbonSim", page_icon="🌿", layout="wide", initial_sidebar_state="expanded")
@@ -55,9 +55,26 @@ def get_preset(name: str):
     return aoi.preset(name)
 
 
+REAL_GRIDS = {"Kristianstad": aoi.HERE / "grid_kristianstad.parquet"}
+
+
 @st.cache_resource
-def get_grid():
+def real_grid(municipality: str, area_wkb: bytes):
+    import shapely
+    return load_real_grid(REAL_GRIDS[municipality], shapely.from_wkb(area_wkb))
+
+
+@st.cache_resource
+def demo_grid():
     return build_kristianstad()
+
+
+def grid_for(study):
+    """The real NMD grid where it exists for the municipality, otherwise the synthetic demo grid."""
+    path = REAL_GRIDS.get(study.municipality)
+    if path is not None and path.exists():
+        return real_grid(study.municipality, study.geometry.wkb)
+    return demo_grid()
 
 
 def init_state():
@@ -80,7 +97,6 @@ def evaluate(grid, lv: Levers | None, acc: Accounting):
     return sc, compute_kpis(grid, sc, lv, acc)
 
 
-grid = get_grid()
 init_state()
 
 # ---------------- sidebar: controls ----------------
@@ -111,7 +127,7 @@ with st.sidebar:
 
     st.markdown("### Growth levers")
     st.slider("Infill intensity (%)", 0, 100, step=5, key="infill",
-              help="Low-density cells within 800 m of the station become dense, nearest first.")
+              help="Low-density cells become dense, nearest the town centre first (station locations pending).")
     st.slider("Edge-growth restriction (%)", 0, 100, step=5, key="restrict",
               help="Caps new building on farmland at the town edge.")
 
@@ -119,7 +135,7 @@ with st.sidebar:
     st.slider("Tree canopy increase (%)", 0, 40, step=5, key="canopy")
     st.slider("Green roofs (% of eligible roofs)", 0, 60, step=5, key="roofs")
     st.slider("Wetland restoration (ha)", 0, 150, step=10, key="wetland_ha",
-              help="Helge å floodplain farmland, lowest cells first.")
+              help="Farmland closest to existing water and wetland first.")
     st.button("Draw a green corridor", disabled=True, width="stretch",
               help="Available once the map runs on georeferenced data.")
 
@@ -139,6 +155,7 @@ with st.sidebar:
         saved.append({"name": new_name.strip() or f"Scenario {len(saved) + 1}", "levers": asdict(current_levers())})
         st.rerun()
 
+grid = grid_for(study)
 lv = current_levers()
 sc = apply_levers(grid, lv)
 kpis = compute_kpis(grid, sc, lv, acc)
@@ -168,24 +185,44 @@ tab_map, tab_cmp, tab_opt, tab_method = st.tabs(["Map and impacts", "Compare", "
 
 # ---------------- tab 1: map and impacts ----------------
 with tab_map:
-    with st.expander(f"Study area · {study.municipality} · {study.area_km2:,.0f} km²", expanded=True):
-        basemap = st.radio("Basemap", ["Map", "Satellite"], horizontal=True, key="basemap")
-        st.plotly_chart(study_area_map(study, aoi.municipality(study.municipality), basemap), width="stretch",
-                        config={"displayModeBar": False, "scrollZoom": True})
-        credit = ("Imagery: Esri World Imagery" if basemap == "Satellite" else "Basemap © OpenStreetMap contributors")
-        st.caption(f"{credit}. Municipal boundaries: SCB. "
-                   "The analysis grid below is still synthetic demo data; the real 100 m grid replaces it in step 2.")
-    left, right = st.columns([1.75, 1], gap="large")
-    with left:
-        c1, c2 = st.columns([1.3, 1])
-        layer = c1.selectbox("Layer", ["Land cover", "Heat mitigation (HMI)", "Nutrient retention", "Farmland quality"])
-        outline = c2.checkbox("Outline changed cells", value=True)
-        swipe = st.slider("Swipe: baseline on the left, scenario on the right", 0, 100, 50, step=2)
-        st.markdown(f"#### Demo grid · {layer.lower()}")
-        st.caption(f"100 m grid ({COLS} × {ROWS} cells, synthetic) · {int(sc.changed.sum())} cells changed in this scenario")
-        st.plotly_chart(map_figure(grid, sc, layer, swipe, outline, lv.roofs), width="stretch",
-                        config={"displayModeBar": False})
-        st.markdown(legend_html(layer), unsafe_allow_html=True)
+    if grid.real:
+        left, right = st.columns([1.75, 1], gap="large")
+        with left:
+            c1, c2, c3 = st.columns([1.3, 1, 1])
+            layer = c1.selectbox("Layer", ["Land cover", "Heat mitigation (HMI)", "Nutrient retention", "Farmland quality"])
+            basemap = c2.radio("Basemap", ["Map", "Satellite"], horizontal=True, key="basemap")
+            outline = c3.checkbox("Outline changed cells", value=True)
+            s1, s2 = st.columns([3, 1])
+            swipe = s1.slider("Swipe: baseline on the left, scenario on the right", 0, 100, 50, step=2)
+            opacity = s2.slider("Grid opacity", 0.2, 1.0, 0.8, step=0.1)
+            st.markdown(f"#### {study.municipality} · {layer.lower()}")
+            st.caption(f"{int(grid.mask.sum()):,} cells of 100 m from {grid.source} · "
+                       f"{int(sc.changed.sum())} cells changed in this scenario")
+            st.plotly_chart(real_grid_map(grid, sc, layer, swipe, outline, lv.roofs, basemap, study,
+                                          aoi.municipality(study.municipality), opacity),
+                            width="stretch", config={"displayModeBar": False, "scrollZoom": True})
+            st.markdown(legend_html(layer), unsafe_allow_html=True)
+            credit = "Imagery: Esri World Imagery" if basemap == "Satellite" else "Basemap © OpenStreetMap contributors"
+            st.caption(f"{credit}. Land cover: NMD2023 v2.1, Naturvårdsverket (CC0). Boundaries: SCB, Naturvårdsverket.")
+    else:
+        with st.expander(f"Study area · {study.municipality} · {study.area_km2:,.0f} km²", expanded=True):
+            basemap = st.radio("Basemap", ["Map", "Satellite"], horizontal=True, key="basemap")
+            st.plotly_chart(study_area_map(study, aoi.municipality(study.municipality), basemap), width="stretch",
+                            config={"displayModeBar": False, "scrollZoom": True})
+            credit = ("Imagery: Esri World Imagery" if basemap == "Satellite" else "Basemap © OpenStreetMap contributors")
+            st.caption(f"{credit}. Municipal boundaries: SCB. NMD land cover for {study.municipality} is not loaded "
+                       "yet, so the analysis grid below is synthetic demo data.")
+        left, right = st.columns([1.75, 1], gap="large")
+        with left:
+            c1, c2 = st.columns([1.3, 1])
+            layer = c1.selectbox("Layer", ["Land cover", "Heat mitigation (HMI)", "Nutrient retention", "Farmland quality"])
+            outline = c2.checkbox("Outline changed cells", value=True)
+            swipe = st.slider("Swipe: baseline on the left, scenario on the right", 0, 100, 50, step=2)
+            st.markdown(f"#### Demo grid · {layer.lower()}")
+            st.caption(f"100 m grid ({COLS} × {ROWS} cells, synthetic) · {int(sc.changed.sum())} cells changed in this scenario")
+            st.plotly_chart(map_figure(grid, sc, layer, swipe, outline, lv.roofs), width="stretch",
+                            config={"displayModeBar": False})
+            st.markdown(legend_html(layer), unsafe_allow_html=True)
 
     with right:
         st.markdown("#### Impacts vs. baseline")
@@ -289,8 +326,10 @@ def run_optimiser():
     st.session_state["opt_ver"] += 1  # new chart key clears the old click selection
 
 
-if st.session_state["opt_df"] is None:
+_opt_key = (study.municipality, round(study.area_km2, 3), grid.real)
+if st.session_state["opt_df"] is None or st.session_state.get("opt_key") != _opt_key:
     run_optimiser()
+    st.session_state["opt_key"] = _opt_key
 
 with tab_opt:
     o_left, o_mid, o_right = st.columns([0.95, 1.95, 1.5], gap="medium")
@@ -390,7 +429,7 @@ with tab_method:
     with m_left:
         st.markdown("#### Data sources")
         st.dataframe(pd.DataFrame([
-            ["Land cover", "Nationella Marktäckedata (NMD), Naturvårdsverket", "10 m", "[CONFIRM]"],
+            ["Land cover, tree canopy and height", "NMD2023 v2.1 base layer and object height/cover layer, Naturvårdsverket", "10 m, aggregated to 100 m", "CC0 (open)"],
             ["Soil type (peat vs. mineral)", "SGU soil-type map", "[CONFIRM]", "[CONFIRM]"],
             ["Farmland and quality class", "Jordbruksverket field blocks; municipal arable-land class", "Field block", "[CONFIRM]"],
             ["Land surface temperature", "Landsat 8/9 Collection 2", "30 m", "Open"],

@@ -36,12 +36,23 @@ TOWN_CENTRE = (15, 14)
 
 @dataclass(frozen=True)
 class Grid:
-    cls: np.ndarray      # baseline class code per cell, shape (ROWS, COLS)
-    quality: np.ndarray  # arable-land quality class 1 (top) to 3
+    cls: np.ndarray      # baseline class code per cell; 0 = outside the study area
+    quality: np.ndarray | None  # arable-land quality class 1 (top) to 3; None = not yet available
     d_centre: np.ndarray  # distance to town centre, cells
-    d_river: np.ndarray   # distance to the river, cells
-    d_station: np.ndarray  # distance to the station, cells
+    d_river: np.ndarray   # distance to the river (real grid: to water or wetland), cells
+    d_station: np.ndarray  # distance to the station, cells (real grid: town centre until station data arrives)
     noise: np.ndarray     # deterministic 0-1 value per cell, used for ranking ties
+    real: bool = False
+    d_built: np.ndarray | None = None  # distance to built-up cells, cells (real grid)
+    canopy: np.ndarray | None = None   # tree-canopy cover, % (real grid)
+    x0: float = 0.0      # SWEREF 99 TM x of the left edge (real grid)
+    y0: float = 0.0      # SWEREF 99 TM y of the top edge (real grid)
+    cell: float = 100.0
+    source: str = "synthetic"
+
+    @property
+    def mask(self) -> np.ndarray:
+        return self.cls > 0
 
 
 def _noise(c: np.ndarray, r: np.ndarray) -> np.ndarray:
@@ -70,3 +81,33 @@ def build_kristianstad() -> Grid:
 
     quality = np.where(c < 30, np.where(h < 0.6, 1, 2), np.where(h < 0.3, 1, np.where(h < 0.7, 2, 3)))
     return Grid(cls=cls, quality=quality, d_centre=d_centre, d_river=d_river, d_station=d_station, noise=h)
+
+
+def load_real_grid(parquet_path, area_geom_3006) -> Grid:
+    """Cut the municipality-wide grid (built by nbs_pipeline/build_grid.py) to a study area."""
+    import pandas as pd
+    import shapely
+
+    df = pd.read_parquet(parquet_path)
+    inside = shapely.contains_xy(area_geom_3006, df["x"].to_numpy(), df["y"].to_numpy())
+    sub = df[inside & (df["cls"] > 0)]
+    r0, c0 = int(sub["row"].min()), int(sub["col"].min())
+    nr, nc = int(sub["row"].max()) - r0 + 1, int(sub["col"].max()) - c0 + 1
+    rr, cc = sub["row"].to_numpy() - r0, sub["col"].to_numpy() - c0
+
+    def arr(col, fill, scale=1.0):
+        a = np.full((nr, nc), fill, dtype=float)
+        a[rr, cc] = sub[col].to_numpy() / scale
+        return a
+
+    cls = np.zeros((nr, nc), dtype=int)
+    cls[rr, cc] = sub["cls"].to_numpy()
+    first = sub.iloc[0]
+    x_left = first["x"] - (first["col"] - c0) * 100 - 50
+    y_top = first["y"] + (first["row"] - r0) * 100 + 50
+    r_abs, c_abs = np.mgrid[r0:r0 + nr, c0:c0 + nc]
+    d_centre = arr("d_centre_m", 1e9, 100)
+    return Grid(cls=cls, quality=None, d_centre=d_centre, d_river=arr("d_water_m", 1e9, 100),
+                d_station=d_centre, noise=_noise(c_abs, r_abs), real=True,
+                d_built=arr("d_built_m", 1e9, 100), canopy=arr("canopy_pct", np.nan),
+                x0=float(x_left), y0=float(y_top), source="NMD2023 v2.1 (Naturvårdsverket)")

@@ -58,15 +58,21 @@ def compute_kpis(grid: Grid, sc: Scenario, lv: Levers, acc: Accounting) -> list[
     avoided = n_inf * 8.5 * (1 - acc.ev_share * 0.008) / 0.52
 
     # Cooling and nutrients (Section 7), emulated in the real tool.
-    cool = -(n_can * 0.012 + lv.roofs * 0.006 + n_wet * 0.001)
-    hot = -(n_can * 40 + lv.roofs * 12)
+    urban_cells = max(int(np.isin(grid.cls, (DENSE, LOW, IND, GREEN, CANOPY)).sum()), 1)
+    cool = -(n_can / urban_cells * 1.5 + lv.roofs * 0.004 + n_wet / max(int(grid.mask.sum()), 1) * 0.3)
+    hot = -(n_can * 15 + lv.roofs * 12)
     n_exp = -n_wet * 35.0
     p_exp = phosphorus_export(sc)
 
     # Farmland (Section 8.2).
-    q = grid.quality[sc.edge_mask]
     base_on_edge = grid.cls[sc.edge_mask]
-    q_loss = float(sum(QUALITY_WEIGHT[int(k)] if b == ARABLE else 0.3 for k, b in zip(q, base_on_edge)))
+    if grid.quality is None:  # quality classes not yet loaded: every arable hectare weighs 1.0
+        q_loss = float(sum(1.0 if b == ARABLE else 0.3 for b in base_on_edge))
+        q_note = "Unweighted: quality classes pending"
+    else:
+        q = grid.quality[sc.edge_mask]
+        q_loss = float(sum(QUALITY_WEIGHT[int(k)] if b == ARABLE else 0.3 for k, b in zip(q, base_on_edge)))
+        q_note = "Class 1 = 1.0, 2 = 0.7, 3 = 0.4"
 
     def k(key, title, v, lo, hi, unit, module, method, lower, dec=0, note=""):
         a, b = _band(v, lo, hi)
@@ -81,7 +87,7 @@ def compute_kpis(grid: Grid, sc: Scenario, lv: Levers, acc: Accounting) -> list[
         k("nexp", "N export to Hanöbukten", n_exp, 0.5, 1.5, "kg N per year", "NDR", "Emulated", True,
           note=f"P: {fmt(p_exp)} kg per year"),
         k("qloss", "Arable land lost, quality-weighted", q_loss, 1.0, 1.0, f"weighted ha ({n_edge} ha actual)",
-          "Farmland", "Exact", True, 1, note="Class 1 = 1.0, 2 = 0.7, 3 = 0.4"),
+          "Farmland", "Exact", True, 1, note=q_note),
         k("take", "Greenfield land take", float(n_edge), 1.0, 1.0, "ha built on non-built land", "Farmland", "Exact", True),
     ]
 
@@ -118,14 +124,15 @@ RETENTION = {WET: 1.0, FOREST: 0.7, CANOPY: 0.6, GRASS: 0.5, GREEN: 0.4, ARABLE:
 
 
 def heat_layer(grid: Grid, cls: np.ndarray, roofs: int) -> np.ndarray:
-    v = np.vectorize(HEAT.get)(cls).astype(float)
+    v = np.array([HEAT.get(int(c), np.nan) for c in cls.ravel()], dtype=float).reshape(cls.shape)
     v = v - np.where(np.isin(cls, (DENSE, IND)), roofs * 0.004, 0)
     return np.clip(v + grid.noise * 0.08, 0, 1)
 
 
 def retention_layer(cls: np.ndarray) -> np.ndarray:
-    return np.vectorize(RETENTION.get)(cls).astype(float)
+    return np.array([RETENTION.get(int(c), np.nan) for c in cls.ravel()], dtype=float).reshape(cls.shape)
 
 
 def farmland_layer(grid: Grid, cls: np.ndarray) -> np.ndarray:
-    return np.where(np.isin(cls, (ARABLE, GRASS)), grid.quality, 0)
+    quality = grid.quality if grid.quality is not None else np.full(cls.shape, 2)
+    return np.where(np.isin(cls, (ARABLE, GRASS)), quality, 0)

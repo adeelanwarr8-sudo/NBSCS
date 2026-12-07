@@ -8,7 +8,7 @@ from dataclasses import asdict, dataclass
 
 import numpy as np
 
-from grid import ARABLE, CANOPY, DENSE, GRASS, GREEN, LOW, WET, Grid
+from grid import ARABLE, CANOPY, DENSE, GRASS, GREEN, IND, LOW, WET, Grid
 
 RESIDENTS_PER_CELL = 120  # new residents housed per converted cell (illustrative)
 EDGE_CAPACITY_CELLS = 70  # edge cells available when growth is unrestricted
@@ -55,7 +55,7 @@ def apply_levers(grid: Grid, lv: Levers) -> Scenario:
 
     # 1. Infill: low-density cells near the station become dense, nearest first.
     st = grid.d_station.reshape(-1)
-    cand = np.where((flat_base == LOW) & (st < 7))[0]
+    cand = np.where((flat_base == LOW) & (st < (12 if grid.real else 7)))[0]
     cand = cand[np.argsort(st[cand], kind="stable")]
     n_infill = _take(cls, cand, round(cand.size * lv.infill / 100), DENSE).size
 
@@ -63,23 +63,30 @@ def apply_levers(grid: Grid, lv: Levers) -> Scenario:
     demand_cells = int(np.ceil(lv.demand / RESIDENTS_PER_CELL))
     remaining = max(0, demand_cells - n_infill)
     cap = round(EDGE_CAPACITY_CELLS * (1 - lv.restrict / 100))
-    dc = grid.d_centre.reshape(-1)
-    cand = np.where(np.isin(flat_base, (ARABLE, GRASS)) & (dc >= 8) & (dc < 12))[0]
-    cand = cand[np.argsort(dc[cand], kind="stable")]
+    if grid.real:  # farmland next to the existing built-up area, closest first
+        dist = grid.d_built.reshape(-1)
+        cand = np.where(np.isin(flat_base, (ARABLE, GRASS)) & (dist >= 1) & (dist <= 4))[0]
+    else:
+        dist = grid.d_centre.reshape(-1)
+        cand = np.where(np.isin(flat_base, (ARABLE, GRASS)) & (dist >= 8) & (dist < 12))[0]
+    cand = cand[np.lexsort((noise[cand], dist[cand]))]
     edge_taken = _take(cls, cand, min(remaining, cap), LOW)
     n_edge = edge_taken.size
     unmet = (remaining - n_edge) * RESIDENTS_PER_CELL
 
     # 3. Tree canopy on urban green and low-density cells not already changed.
     flat = cls.reshape(-1)
-    cand = np.where(np.isin(flat_base, (GREEN, LOW)) & (flat == flat_base))[0]
+    if grid.real:  # open urban green and paved cells in the town
+        cand = np.where(np.isin(flat_base, (GREEN, IND)) & (flat == flat_base) & (grid.d_built.reshape(-1) <= 2))[0]
+    else:
+        cand = np.where(np.isin(flat_base, (GREEN, LOW)) & (flat == flat_base))[0]
     cand = cand[np.argsort(noise[cand], kind="stable")]
     n_canopy = _take(cls, cand, round(cand.size * lv.canopy / 100), CANOPY).size
 
     # 4. Wetland restoration on floodplain farmland, closest to the river first.
     flat = cls.reshape(-1)
     dr = grid.d_river.reshape(-1)
-    cand = np.where(np.isin(flat_base, (ARABLE, GRASS)) & (flat == flat_base) & (dr <= 7))[0]
+    cand = np.where(np.isin(flat_base, (ARABLE, GRASS)) & (flat == flat_base) & (dr <= (10 if grid.real else 7)))[0]
     cand = cand[np.lexsort((noise[cand], dr[cand]))]
     n_wetland = _take(cls, cand, int(lv.wetland_ha), WET).size
 

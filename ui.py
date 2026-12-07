@@ -278,3 +278,75 @@ def study_area_map(study, municipality_geom, basemap: str = "Map") -> go.Figure:
                       margin=dict(l=0, r=0, t=0, b=0), height=360,
                       legend=dict(orientation="h", y=0.02, x=0.01, **legend_style))
     return fig
+
+
+def _hex_rgb(h: str) -> tuple:
+    h = h.lstrip("#")
+    return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def grid_overlay_png(grid, sc, layer: str, swipe_pct: int, outline: bool, roofs: int, scale: int = 3) -> tuple:
+    """RGBA picture of the grid: baseline left of the swipe line, scenario right. Returns (data URI, split column)."""
+    import base64
+    from io import BytesIO
+
+    from PIL import Image
+
+    nr, nc = grid.cls.shape
+    split = int(round(swipe_pct / 100 * nc))
+    show_scen = np.arange(nc)[None, :].repeat(nr, 0) >= split
+    shown = np.where(show_scen, sc.cls, grid.cls)
+    rgba = np.zeros((nr, nc, 4), dtype=np.uint8)
+    if layer == "Land cover":
+        for code, (_, col) in CLASSES.items():
+            rgba[shown == code, :3] = _hex_rgb(col)
+    elif layer == "Heat mitigation (HMI)":
+        v = np.where(show_scen, heat_layer(grid, sc.cls, roofs), heat_layer(grid, grid.cls, 0))
+        idx = np.clip(np.nan_to_num(v * 5, nan=0).astype(int), 0, 4)
+        for i, col in enumerate(HEAT_COLORS):
+            rgba[idx == i, :3] = _hex_rgb(col)
+    elif layer == "Nutrient retention":
+        v = np.where(show_scen, retention_layer(sc.cls), retention_layer(grid.cls))
+        idx = np.clip(np.nan_to_num(v * 5, nan=0).astype(int), 0, 4)
+        for i, col in enumerate(RET_COLORS):
+            rgba[idx == i, :3] = _hex_rgb(col)
+        rgba[np.isnan(v), :3] = _hex_rgb("#5C93BF")
+    else:
+        q = np.where(show_scen, farmland_layer(grid, sc.cls), farmland_layer(grid, grid.cls))
+        for i in range(4):
+            rgba[q == i, :3] = _hex_rgb(FARM_COLORS[i][1])
+    rgba[..., 3] = np.where(grid.mask, 255, 0)
+
+    big = rgba.repeat(scale, 0).repeat(scale, 1)
+    if outline:  # dark ring around changed cells on the scenario side
+        ch = (sc.changed & show_scen).repeat(scale, 0).repeat(scale, 1)
+        ring = ch.copy()
+        ring[scale // 2::scale, :] = False
+        ring[:, scale // 2::scale] = False
+        big[ch & ring, :3] = _hex_rgb("#16211C")
+    if 0 < split < nc:
+        inside = grid.mask.any(axis=1).repeat(scale)
+        big[inside, split * scale:split * scale + 2, :] = (22, 33, 28, 255)
+    buf = BytesIO()
+    Image.fromarray(big, "RGBA").save(buf, format="PNG", optimize=True)
+    return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode(), split
+
+
+def real_grid_map(grid, sc, layer: str, swipe_pct: int, outline: bool, roofs: int, basemap: str,
+                  study, municipality_geom, opacity: float = 0.8) -> go.Figure:
+    """The grid as a picture on a real basemap, with the study area and municipality outlines."""
+    import geopandas as gpd
+    from pyproj import Transformer
+
+    nr, nc = grid.cls.shape
+    uri, _ = grid_overlay_png(grid, sc, layer, swipe_pct, outline, roofs)
+    to_ll = Transformer.from_crs(3006, 4326, always_xy=True)
+    xl, xr, yt, yb = grid.x0, grid.x0 + nc * grid.cell, grid.y0, grid.y0 - nr * grid.cell
+    corners = [list(to_ll.transform(x, y)) for x, y in [(xl, yt), (xr, yt), (xr, yb), (xl, yb)]]
+
+    fig = study_area_map(study, municipality_geom, basemap)
+    cfg = fig.layout.map.to_plotly_json()
+    layers = list(cfg.get("layers", []))
+    layers.append(dict(sourcetype="image", source=uri, coordinates=corners, below="traces", opacity=opacity))
+    fig.update_layout(map=dict(layers=layers, zoom=cfg.get("zoom", 10) + 0.9), height=600)
+    return fig
