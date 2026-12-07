@@ -28,9 +28,9 @@ All files sit in one flat folder.
 | `app.py` | The interface: sidebar controls, header with export, and the four tabs |
 | `aoi.py` | Study areas: the two presets and the rules for custom areas |
 | `aoi_stockholm_municipality.geojson` | Stockholm preset: the whole municipality (detailed boundary from *Kommungränser Sverige*, 217 km² including water) |
-| `aoi_kristianstad_municipality.geojson` | Kristianstad municipality boundary (SCB), used to check custom areas |
+| `aoi_kristianstad_municipality.geojson` | Kristianstad municipality boundary (detailed, Kommungränser Sverige; 1,832 km² including sea), used to check custom areas |
 | `aoi_kristianstad_core.geojson` | Kristianstad preset (core): SCB urban area + 2 km buffer, united with the Helge å Ramsar site, clipped to the municipality; 180 km² |
-| `grid_kristianstad.parquet` | Real 100 m grid for all of Kristianstad municipality (133,062 cells), built from NMD2023 v2.1 by `nbs_pipeline/build_grid.py` |
+| `grid_kristianstad.parquet` | Real 100 m grid for all of Kristianstad municipality (183,231 cells, of which 58,286 water, mostly sea), built from NMD2023 v2.1 by `nbs_pipeline/build_grid.py` |
 | `grid_stockholm.parquet` | Real 100 m grid for Stockholm municipality (21,663 cells), built the same way |
 | `make_kristianstad_core.py` | Rebuilds the core from the SCB urban-area and Naturvårdsverket Ramsar files (not stored in the repository) |
 | `grid.py` | Synthetic 100 m analysis grid for the Kristianstad preset; class codes and colours (design doc §5) |
@@ -49,9 +49,9 @@ All files sit in one flat folder.
 | Kristianstad (core area) | 180 km² | about 18,000 |
 | Custom area | 1–50 km² on the public demo, up to 250 km² on a server | up to 5,000 or 25,000 |
 
-Custom areas (GeoJSON, GeoPackage or zipped shapefile) must lie within Stockholm or Kristianstad municipality. Parts outside are clipped off and reported; areas entirely outside are refused. The longest side may be at most 25 km. A 200 m tolerance applies at the boundary, because Kristianstad's SCB boundary is still the simplified version (Stockholm's is detailed). Set the environment variable `NBS_DEPLOYMENT=server` to use the 250 km² limit.
+Custom areas (GeoJSON, GeoPackage or zipped shapefile) must lie within Stockholm or Kristianstad municipality. Parts outside are clipped off and reported; areas entirely outside are refused. The longest side may be at most 25 km. Both municipal boundaries are the detailed versions, so no edge tolerance is applied. Set the environment variable `NBS_DEPLOYMENT=server` to use the 250 km² limit.
 
-Municipal and urban-area boundaries: SCB. Ramsar site: Naturvårdsverket. Basemap: © OpenStreetMap contributors; satellite imagery: Esri World Imagery.
+Municipal boundaries: Kommungränser Sverige. Urban-area boundary: SCB. Ramsar site: Naturvårdsverket. Basemap: © OpenStreetMap contributors; satellite imagery: Esri World Imagery.
 
 ## What works
 

@@ -208,14 +208,14 @@ with tab_map:
                             width="stretch", config={"displayModeBar": False, "scrollZoom": True})
             st.markdown(legend_html(layer), unsafe_allow_html=True)
             credit = "Imagery: Esri World Imagery" if basemap == "Satellite" else "Basemap © OpenStreetMap contributors"
-            st.caption(f"{credit}. Land cover: NMD2023 v2.1, Naturvårdsverket (CC0). Boundaries: SCB, Naturvårdsverket.")
+            st.caption(f"{credit}. Land cover: NMD2023 v2.1, Naturvårdsverket (CC0). Boundaries: Kommungränser Sverige, SCB urban areas, Naturvårdsverket.")
     else:
         with st.expander(f"Study area · {study.municipality} · {study.area_km2:,.0f} km²", expanded=True):
             basemap = st.radio("Basemap", ["Map", "Satellite"], index=1, horizontal=True, key="basemap")
             st.plotly_chart(study_area_map(study, aoi.municipality(study.municipality), basemap), width="stretch",
                             config={"displayModeBar": False, "scrollZoom": True})
             credit = ("Imagery: Esri World Imagery" if basemap == "Satellite" else "Basemap © OpenStreetMap contributors")
-            st.caption(f"{credit}. Municipal boundaries: SCB. NMD land cover for {study.municipality} is not loaded "
+            st.caption(f"{credit}. Municipal boundaries: Kommungränser Sverige. NMD land cover for {study.municipality} is not loaded "
                        "yet, so the analysis grid below is synthetic demo data.")
         left, right = st.columns([1.75, 1], gap="large")
         with left:

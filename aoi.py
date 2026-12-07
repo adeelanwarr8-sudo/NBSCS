@@ -1,7 +1,7 @@
 """Study areas: the two presets and the rules for custom areas.
 
 Presets
-- Stockholm: the whole municipality (SCB boundary).
+- Stockholm: the whole municipality (Kommungränser Sverige boundary).
 - Kristianstad: the core area = SCB urban area + 2 km buffer, united with the
   Helge å Ramsar site, clipped to the municipality (see make_kristianstad_core.py).
 
@@ -34,8 +34,8 @@ PRESET_FILES = {
     "Kristianstad": "aoi_kristianstad_core.geojson",
 }
 
-# The SCB boundaries are simplified, so an area drawn along the edge may cross them slightly.
-EDGE_TOLERANCE_M = 200
+# Both municipal boundaries are detailed (Kommungränser Sverige), so no edge tolerance is needed.
+EDGE_TOLERANCE_M = 0
 MIN_KM2 = 1.0
 MAX_KM2 = {"demo": 50.0, "server": 250.0}
 MAX_SIDE_KM = 25.0
@@ -119,10 +119,10 @@ def validate_custom(gdf: gpd.GeoDataFrame, mode: str | None = None) -> AoiResult
     if geom is None or geom.is_empty:
         return AoiResult(ok=False, messages=msgs + [("error", "The file contains no polygon. Draw or upload an area, not a point or line.")])
 
-    # Find the municipality it falls in; allow a small tolerance at the simplified boundary.
+    # Find the municipality it overlaps most, and clip the area to it.
     best, best_area, clipped = None, 0.0, None
     for name in MUNICIPALITY_FILES:
-        part = geom.intersection(municipality(name).buffer(EDGE_TOLERANCE_M))
+        part = geom.intersection((municipality(name).buffer(EDGE_TOLERANCE_M) if EDGE_TOLERANCE_M else municipality(name)))
         if part.area > best_area:
             best, best_area, clipped = name, part.area, part
     if best is None:
