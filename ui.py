@@ -221,7 +221,7 @@ def selected_panel_html(carbon: float, heat: float, wet: float, trees: float, ro
         f'<div class="tile"><div class="l">Carbon</div><div class="v">{fmt(-carbon)}</div><div class="u">tCO₂e per year</div></div>'
         f'<div class="tile"><div class="l">Heat relief</div><div class="v">{heat:,.0f}</div><div class="u">residents</div></div>'
         '</div><div class="measures-h">Measures</div><ul class="measures">'
-        f'<li><span>Wetlands, Helge å floodplain</span><b>{wet:.0f} ha</b></li>'
+        f'<li><span>Wetlands on farmland near water</span><b>{wet:.0f} ha</b></li>'
         f'<li><span>Street and park trees, hottest blocks</span><b>{trees:.0f} ha</b></li>'
         f'<li><span>Green roofs, flat roofs in the centre</span><b>{roofs:.0f} ha</b></li>'
         f'<li><span>Infill near the station</span><b>{infill:.0f}%</b></li>'
@@ -348,5 +348,13 @@ def real_grid_map(grid, sc, layer: str, swipe_pct: int, outline: bool, roofs: in
     cfg = fig.layout.map.to_plotly_json()
     layers = list(cfg.get("layers", []))
     layers.append(dict(sourcetype="image", source=uri, coordinates=corners, below="traces", opacity=opacity))
-    fig.update_layout(map=dict(layers=layers, zoom=cfg.get("zoom", 10) + 0.9), height=600)
+    # Fit the study area to the map frame (about 600 x 600 px).
+    lons, lats = [c[0] for c in corners], [c[1] for c in corners]
+    dlon = max(max(lons) - min(lons), 1e-4)
+    mid = np.radians((max(lats) + min(lats)) / 2)
+    dlat = max(max(lats) - min(lats), 1e-4) / np.cos(mid)
+    zoom = float(np.log2(min(600 * 360 / (512 * dlon), 560 * 360 / (512 * dlat)))) - 0.1
+    fig.update_layout(map=dict(layers=layers, zoom=zoom,
+                               center=dict(lon=(max(lons) + min(lons)) / 2, lat=(max(lats) + min(lats)) / 2)),
+                      height=600)
     return fig

@@ -49,6 +49,7 @@ class Grid:
     y0: float = 0.0      # SWEREF 99 TM y of the top edge (real grid)
     cell: float = 100.0
     source: str = "synthetic"
+    infill_radius: float = 12.0  # cells from the centre within which infill applies (real grid)
 
     @property
     def mask(self) -> np.ndarray:
@@ -83,7 +84,7 @@ def build_kristianstad() -> Grid:
     return Grid(cls=cls, quality=quality, d_centre=d_centre, d_river=d_river, d_station=d_station, noise=h)
 
 
-def load_real_grid(parquet_path, area_geom_3006) -> Grid:
+def load_real_grid(parquet_path, area_geom_3006, infill_radius: float = 12.0) -> Grid:
     """Cut the municipality-wide grid (built by nbs_pipeline/build_grid.py) to a study area."""
     import pandas as pd
     import shapely
@@ -110,4 +111,5 @@ def load_real_grid(parquet_path, area_geom_3006) -> Grid:
     return Grid(cls=cls, quality=None, d_centre=d_centre, d_river=arr("d_water_m", 1e9, 100),
                 d_station=d_centre, noise=_noise(c_abs, r_abs), real=True,
                 d_built=arr("d_built_m", 1e9, 100), canopy=arr("canopy_pct", np.nan),
-                x0=float(x_left), y0=float(y_top), source="NMD2023 v2.1 (Naturvårdsverket)")
+                x0=float(x_left), y0=float(y_top), source="NMD2023 v2.1 (Naturvårdsverket)",
+                infill_radius=infill_radius)

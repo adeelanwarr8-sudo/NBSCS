@@ -84,7 +84,7 @@ def compute_kpis(grid: Grid, sc: Scenario, lv: Levers, acc: Accounting) -> list[
         k("avoided", "Avoided transport emissions", avoided, 0.6, 1.4, "tCO₂e per year (proxy)", "Transport", "Exact", False),
         k("cool", "Hot-day air temperature", cool, 0.6, 1.3, "°C, study-area mean", "Urban Cooling", "Emulated", True, 2),
         k("hot", "Residents in hottest 10% of cells", hot, 0.7, 1.2, "persons", "Urban Cooling", "Emulated", True),
-        k("nexp", "N export to Hanöbukten", n_exp, 0.5, 1.5, "kg N per year", "NDR", "Emulated", True,
+        k("nexp", "N export to receiving waters", n_exp, 0.5, 1.5, "kg N per year", "NDR", "Emulated", True,
           note=f"P: {fmt(p_exp)} kg per year"),
         k("qloss", "Arable land lost, quality-weighted", q_loss, 1.0, 1.0, f"weighted ha ({n_edge} ha actual)",
           "Farmland", "Exact", True, 1, note=q_note),

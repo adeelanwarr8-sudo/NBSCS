@@ -55,13 +55,16 @@ def get_preset(name: str):
     return aoi.preset(name)
 
 
-REAL_GRIDS = {"Kristianstad": aoi.HERE / "grid_kristianstad.parquet"}
+# Municipality-wide grids built by nbs_pipeline/build_grid.py, and the infill radius around the centre (cells).
+REAL_GRIDS = {"Kristianstad": (aoi.HERE / "grid_kristianstad.parquet", 12),
+              "Stockholm": (aoi.HERE / "grid_stockholm.parquet", 60)}
 
 
 @st.cache_resource
 def real_grid(municipality: str, area_wkb: bytes):
     import shapely
-    return load_real_grid(REAL_GRIDS[municipality], shapely.from_wkb(area_wkb))
+    path, radius = REAL_GRIDS[municipality]
+    return load_real_grid(path, shapely.from_wkb(area_wkb), radius)
 
 
 @st.cache_resource
@@ -71,7 +74,7 @@ def demo_grid():
 
 def grid_for(study):
     """The real NMD grid where it exists for the municipality, otherwise the synthetic demo grid."""
-    path = REAL_GRIDS.get(study.municipality)
+    path, _ = REAL_GRIDS.get(study.municipality, (None, None))
     if path is not None and path.exists():
         return real_grid(study.municipality, study.geometry.wkb)
     return demo_grid()
@@ -126,8 +129,9 @@ with st.sidebar:
     st.number_input("New residents to house by 2040", min_value=0, max_value=12000, step=500, key="demand")
 
     st.markdown("### Growth levers")
-    st.slider("Infill intensity (%)", 0, 100, step=5, key="infill",
-              help="Low-density cells become dense, nearest the town centre first (station locations pending).")
+    st.slider("Infill share of new housing (%)", 0, 100, step=5, key="infill",
+              help="Share of the new residents housed by densifying low-density blocks, nearest the centre first "
+                   "(station locations pending). The rest goes to the town edge.")
     st.slider("Edge-growth restriction (%)", 0, 100, step=5, key="restrict",
               help="Caps new building on farmland at the town edge.")
 
@@ -271,7 +275,7 @@ with tab_cmp:
     table_rows = []
     for idx, k0 in enumerate(results[0][2]):
         vals = [s_k[idx].central for _, _, s_k in results]
-        title = {"nexp": "Nitrogen export to Hanöbukten"}.get(k0.key, k0.title)
+        title = {"nexp": "Nitrogen export to receiving waters"}.get(k0.key, k0.title)
         table_rows.append((title, k0.unit, vals, k0.lower_is_better, k0.decimals))
         if k0.key == "nexp":
             table_rows.append(("Phosphorus export", "kg P per year",

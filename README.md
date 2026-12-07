@@ -1,8 +1,8 @@
 # NBS-CarbonSim: user interface (v0.1)
 
-Streamlit interface for NBS-CarbonSim, a spatial decision-support prototype for comparing land-use and nature-based solution (NBS) scenarios. This version implements the full interface from Section 10 of the technical design document, on a synthetic Kristianstad grid.
+Streamlit interface for NBS-CarbonSim, a spatial decision-support prototype for comparing land-use and nature-based solution (NBS) scenarios. This version implements the full interface from Section 10 of the technical design document, on real NMD-based grids for Stockholm and Kristianstad.
 
-> **Status:** the interface is complete and working. **Kristianstad now runs on a real 100 m grid** built from NMD2023 v2.1 land cover and tree canopy, drawn on a real basemap. Stockholm still uses a synthetic demo grid until its NMD data is added. The results numbers are still **illustrative placeholders**, not model output.
+> **Status:** the interface is complete and working. **Both Stockholm and Kristianstad run on real 100 m grids** built from NMD2023 v2.1 land cover and tree canopy, drawn on a real basemap. The results numbers are still **illustrative placeholders**, not model output.
 
 ## Run it
 
@@ -31,6 +31,7 @@ All files sit in one flat folder.
 | `aoi_kristianstad_municipality.geojson` | Kristianstad municipality boundary (SCB), used to check custom areas |
 | `aoi_kristianstad_core.geojson` | Kristianstad preset (core): SCB urban area + 2 km buffer, united with the Helge å Ramsar site, clipped to the municipality; 180 km² |
 | `grid_kristianstad.parquet` | Real 100 m grid for all of Kristianstad municipality (133,062 cells), built from NMD2023 v2.1 by `nbs_pipeline/build_grid.py` |
+| `grid_stockholm.parquet` | Real 100 m grid for Stockholm municipality (17,650 cells), built the same way |
 | `make_kristianstad_core.py` | Rebuilds the core from the SCB urban-area and Naturvårdsverket Ramsar files (not stored in the repository) |
 | `grid.py` | Synthetic 100 m analysis grid for the Kristianstad preset; class codes and colours (design doc §5) |
 | `scenarios.py` | Rule-based scenario generator: infill, edge growth with fixed housing demand, canopy, wetlands (§5.3) |
@@ -54,7 +55,7 @@ Municipal and urban-area boundaries: SCB. Ramsar site: Naturvårdsverket. Basema
 
 ## What works
 
-- **Map and impacts:** four map layers (land cover, heat mitigation, nutrient retention, farmland quality), a swipe slider between baseline and scenario, changed-cell outlines and cell hover details.
+- **Map and impacts:** the real grid on an OpenStreetMap or satellite basemap with an opacity control; four map layers (land cover, heat mitigation, nutrient retention, farmland quality), a swipe slider between baseline and scenario, changed-cell outlines and cell hover details.
 - **Eight results cards:** net carbon flux, change in carbon stock, avoided transport emissions, hot-day air temperature, residents in the hottest 10% of cells, N and P export, quality-weighted arable land lost and greenfield land take. Each card shows a range and is tagged Exact or Emulated.
 - **Warnings:** unhoused residents when infill and edge restriction cannot meet the housing target; out-of-range alert when levers exceed the surrogate's training range.
 - **Accounting settings:** period, GWP set and electric-car share change the results.
@@ -71,18 +72,18 @@ Municipal and urban-area boundaries: SCB. Ramsar site: Naturvårdsverket. Basema
 | Coefficients in `kpis.py` | Carbon module with cited parameter tables, transport VKT model, farmland weights (§6, §8) |
 | Cooling and nutrient results | Surrogate trained on InVEST Urban Cooling and NDR runs (§7, §9) |
 | `optimiser.py` random search | NSGA-II (`pymoo`) on the surrogate (§9.5) |
-| Synthetic grid under every study area | Real 100 m grid cut from the municipality-wide grid (plan step 2) |
+| Missing grid layers | Soil type, farmland quality, population, stations and land surface temperature (plan step 2) |
 | Values marked [TBD] or [CONFIRM] | Validation results and licence checks (§11, §14) |
 
 Every placeholder is isolated in one module, so each can be swapped without touching `app.py`.
 
-## Real grid (Kristianstad)
+## Real grids (Stockholm and Kristianstad)
 
-`grid_kristianstad.parquet` covers the whole municipality, so the preset and any custom area inside the municipality are cut from it. Each 100 m cell holds:
+`grid_stockholm.parquet` and `grid_kristianstad.parquet` each cover a whole municipality, so the presets and any custom area inside a municipality are cut from them. Each 100 m cell holds:
 
 - the share of each NMD class group (building, paved, forest, arable, open vegetation, wetland, water, bare);
 - a cell type for the map and levers: dense or low-density built-up (by building and sealed-surface share), industrial/paved, tree canopy or urban green (forest or open vegetation within 200 m of built-up cells), forest, arable, grassland, wetland, water;
 - tree-canopy cover, tree height and shrub cover from the NMD object height/cover layer;
 - distances to built-up cells, to water or wetland, and to the town centre.
 
-Until further data arrives: the town centre stands in for stations (infill lever), arable-land quality is unweighted, and peat versus mineral soil is not yet known. Rebuild the grid with `nbs_pipeline/build_grid.py`.
+The infill lever sets the share of new housing built by densifying low-density blocks, nearest the centre first; the rest goes to the edge. Until further data arrives: the city or town centre stands in for stations (infill applies within 1.2 km in Kristianstad and 6 km in Stockholm), arable-land quality is unweighted, and peat versus mineral soil is not yet known. Rebuild the grid with `nbs_pipeline/build_grid.py`.

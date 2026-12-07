@@ -17,7 +17,7 @@ EDGE_CAPACITY_CELLS = 70  # edge cells available when growth is unrestricted
 @dataclass
 class Levers:
     demand: int = 6000        # new residents to house
-    infill: int = 60          # % of eligible low-density cells densified
+    infill: int = 60          # % of the housing demand built as infill
     restrict: int = 50        # % cap on edge growth
     canopy: int = 15          # % of eligible cells converted to tree canopy
     roofs: int = 20           # % of eligible roofs greened
@@ -53,14 +53,16 @@ def apply_levers(grid: Grid, lv: Levers) -> Scenario:
     flat_base = base.reshape(-1)
     noise = grid.noise.reshape(-1)
 
-    # 1. Infill: low-density cells near the station become dense, nearest first.
-    st = grid.d_station.reshape(-1)
-    cand = np.where((flat_base == LOW) & (st < (12 if grid.real else 7)))[0]
-    cand = cand[np.argsort(st[cand], kind="stable")]
-    n_infill = _take(cls, cand, round(cand.size * lv.infill / 100), DENSE).size
-
-    # 2. Fixed housing demand: what infill cannot house goes to the town edge, up to the cap.
+    # 1. Fixed housing demand, split between infill and edge growth.
     demand_cells = int(np.ceil(lv.demand / RESIDENTS_PER_CELL))
+
+    # Infill: this share of the demand is housed by densifying low-density cells, nearest the centre first.
+    st = grid.d_station.reshape(-1)
+    cand = np.where((flat_base == LOW) & (st < (grid.infill_radius if grid.real else 7)))[0]
+    cand = cand[np.lexsort((noise[cand], st[cand]))]
+    n_infill = _take(cls, cand, round(demand_cells * lv.infill / 100), DENSE).size
+
+    # 2. The rest goes to the town edge, up to the cap set by the edge-growth restriction.
     remaining = max(0, demand_cells - n_infill)
     cap = round(EDGE_CAPACITY_CELLS * (1 - lv.restrict / 100))
     if grid.real:  # farmland next to the existing built-up area, closest first
