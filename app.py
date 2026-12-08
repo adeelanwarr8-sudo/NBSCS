@@ -10,6 +10,7 @@ import json
 from dataclasses import asdict
 from datetime import date
 
+import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
@@ -188,13 +189,31 @@ with head_r:
 
 tab_map, tab_cmp, tab_opt, tab_method = st.tabs(["Map and impacts", "Compare", "Optimise", "Method"])
 
+SURVEY_TYPES = {2: "field survey 1:25 000 (±25 m)", 3: "image interpretation 1:50 000 (±50–100 m)",
+                4: "field survey 1:50 000 (±50–75 m)", 5: "image interpretation 1:100 000 (±100–200 m)"}
+
+
+def soil_survey_text(g) -> str:
+    """Share of the study area's land cells by SGU survey method, e.g. for the Method tab."""
+    if g.soil_maptype is None:
+        return "1:25 000–1:100 000 maps, aggregated to 100 m"
+    land = g.mask & (g.soil_maptype > 0)
+    vals, counts = np.unique(g.soil_maptype[land], return_counts=True)
+    parts = [f"{c / counts.sum():.0%} {SURVEY_TYPES.get(int(v), f'type {v}')}"
+             for v, c in sorted(zip(vals, counts), key=lambda t: -t[1])]
+    return "; ".join(parts) + "; aggregated to 100 m"
+
+
 # ---------------- tab 1: map and impacts ----------------
 with tab_map:
     if grid.real:
         left, right = st.columns([1.75, 1], gap="large")
         with left:
             c1, c2, c3 = st.columns([1.3, 1, 1])
-            layer = c1.selectbox("Layer", ["Land cover", "Heat mitigation (HMI)", "Nutrient retention", "Farmland quality"])
+            layers = ["Land cover", "Soil type", "Heat mitigation (HMI)", "Nutrient retention", "Farmland quality"]
+            if grid.soil is None:
+                layers.remove("Soil type")
+            layer = c1.selectbox("Layer", layers)
             basemap = c2.radio("Basemap", ["Map", "Satellite"], index=1, horizontal=True, key="basemap")
             outline = c3.checkbox("Outline changed cells", value=True)
             s1, s2 = st.columns([3, 1])
@@ -208,7 +227,12 @@ with tab_map:
                             width="stretch", config={"displayModeBar": False, "scrollZoom": True})
             st.markdown(legend_html(layer), unsafe_allow_html=True)
             credit = "Imagery: Esri World Imagery" if basemap == "Satellite" else "Basemap © OpenStreetMap contributors"
-            st.caption(f"{credit}. Land cover: NMD2023 v2.1, Naturvårdsverket (CC0). Boundaries: Kommungränser Sverige, SCB urban areas, Naturvårdsverket.")
+            soil_credit = " Soil: SGU soil-type map (CC0)." if grid.soil is not None else ""
+            st.caption(f"{credit}. Land cover: NMD2023 v2.1, Naturvårdsverket (CC0).{soil_credit} "
+                       "Boundaries: Kommungränser Sverige, SCB urban areas, Naturvårdsverket.")
+            if layer == "Soil type":
+                st.caption("The soil map is the same in baseline and scenario; outlined cells show where the scenario "
+                           "builds or restores on each soil. New wetlands go on peat, gyttja, clay, silt or alluvium first.")
     else:
         with st.expander(f"Study area · {study.municipality} · {study.area_km2:,.0f} km²", expanded=True):
             basemap = st.radio("Basemap", ["Map", "Satellite"], index=1, horizontal=True, key="basemap")
@@ -435,7 +459,9 @@ with tab_method:
         st.markdown("#### Data sources")
         st.dataframe(pd.DataFrame([
             ["Land cover, tree canopy and height", "NMD2023 v2.1 base layer and object height/cover layer, Naturvårdsverket", "10 m, aggregated to 100 m", "CC0 (open)"],
-            ["Soil type (peat vs. mineral)", "SGU soil-type map", "[CONFIRM]", "[CONFIRM]"],
+            ["Soil type (peat vs. mineral)", "SGU Jordarter 1:25 000–1:100 000 (main and thin surface layers)",
+             soil_survey_text(grid) if grid.soil is not None
+             else f"Not yet loaded for {study.municipality}", "CC0 (open)"],
             ["Farmland and quality class", "Jordbruksverket field blocks; municipal arable-land class", "Field block", "[CONFIRM]"],
             ["Land surface temperature", "Landsat 8/9 Collection 2", "30 m", "Open"],
             ["Air temperature, evapotranspiration", "SMHI stations; ERA5-Land", "Station; 9 km", "Open"],

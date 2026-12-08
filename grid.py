@@ -30,6 +30,21 @@ CLASSES = {
 }
 CLASS_ORDER = list(CLASSES.keys())
 
+# Soil groups from the SGU soil-type map (nbs_pipeline/add_soil.py); 0 = not mapped.
+SOILS = {
+    1: ("Peat", "#5B3A29"),
+    2: ("Gyttja and organic clay", "#8E6A4F"),
+    3: ("Clay and silt", "#C9A27E"),
+    4: ("Alluvial sediment", "#7FA7B0"),
+    5: ("Sand, gravel and stones", "#E8D28A"),
+    6: ("Till", "#B9B39C"),
+    7: ("Bedrock", "#D46A6A"),
+    8: ("Fill", "#9A9A9A"),
+    9: ("Water", "#5C93BF"),
+    10: ("Other or unclassified", "#D9CFE3"),
+}
+WET_SUITABLE_SOILS = (1, 2, 3, 4)  # peat, gyttja, clay and silt, alluvial sediment
+
 STATION = (13, 12)  # (col, row) of the rail station
 TOWN_CENTRE = (15, 14)
 
@@ -50,6 +65,9 @@ class Grid:
     cell: float = 100.0
     source: str = "synthetic"
     infill_radius: float = 12.0  # cells from the centre within which infill applies (real grid)
+    soil: np.ndarray | None = None     # main soil group per cell (SOILS); None = soil map not loaded
+    organic: np.ndarray | None = None  # peat + gyttja share of the cell, % (real grid with soil map)
+    soil_maptype: np.ndarray | None = None  # SGU survey method per cell (karttyp 2-5; 0 = none)
 
     @property
     def mask(self) -> np.ndarray:
@@ -108,8 +126,21 @@ def load_real_grid(parquet_path, area_geom_3006, infill_radius: float = 12.0) ->
     y_top = first["y"] + (first["row"] - r0) * 100 + 50
     r_abs, c_abs = np.mgrid[r0:r0 + nr, c0:c0 + nc]
     d_centre = arr("d_centre_m", 1e9, 100)
+    has_soil = "soil_main" in sub.columns
+    soil = organic = maptype = None
+    source = "NMD2023 v2.1 (Naturvårdsverket)"
+    if has_soil:
+        soil = np.zeros((nr, nc), dtype=int)
+        soil[rr, cc] = sub["soil_main"].to_numpy()
+        organic = np.zeros((nr, nc))
+        organic[rr, cc] = sub["soil_peat"].to_numpy() + sub["soil_gyttja"].to_numpy()
+        if "soil_maptype" in sub.columns:
+            maptype = np.zeros((nr, nc), dtype=int)
+            maptype[rr, cc] = sub["soil_maptype"].to_numpy()
+        source += " and SGU soil map"
     return Grid(cls=cls, quality=None, d_centre=d_centre, d_river=arr("d_water_m", 1e9, 100),
                 d_station=d_centre, noise=_noise(c_abs, r_abs), real=True,
                 d_built=arr("d_built_m", 1e9, 100), canopy=arr("canopy_pct", np.nan),
-                x0=float(x_left), y0=float(y_top), source="NMD2023 v2.1 (Naturvårdsverket)",
-                infill_radius=infill_radius)
+                x0=float(x_left), y0=float(y_top), source=source,
+                infill_radius=infill_radius, soil=soil, organic=organic,
+                soil_maptype=maptype)

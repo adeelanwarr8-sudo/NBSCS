@@ -5,7 +5,7 @@ import html
 import numpy as np
 import plotly.graph_objects as go
 
-from grid import CLASS_ORDER, CLASSES, COLS, ROWS, Grid
+from grid import CLASS_ORDER, CLASSES, COLS, ROWS, SOILS, Grid
 from kpis import Kpi, farmland_layer, fmt, heat_layer, retention_layer
 from scenarios import Scenario
 
@@ -108,6 +108,8 @@ def legend_html(layer: str) -> str:
         items = [("Coolest", HEAT_COLORS[0]), ("", HEAT_COLORS[2]), ("Hottest", HEAT_COLORS[4])]
     elif layer == "Nutrient retention":
         items = [("Low retention", RET_COLORS[0]), ("", RET_COLORS[2]), ("High retention", RET_COLORS[4]), ("Water", "#5C93BF")]
+    elif layer == "Soil type":
+        items = [SOILS[k] for k in SOILS]
     else:
         items = [FARM_COLORS[i] for i in (1, 2, 3, 0)]
     parts = [f'<span><span class="sw" style="background:{c}"></span>{html.escape(n)}</span>' for n, c in items]
@@ -311,11 +313,15 @@ def grid_overlay_png(grid, sc, layer: str, swipe_pct: int, outline: bool, roofs:
         for i, col in enumerate(RET_COLORS):
             rgba[idx == i, :3] = _hex_rgb(col)
         rgba[np.isnan(v), :3] = _hex_rgb("#5C93BF")
+    elif layer == "Soil type":  # the soil does not change between baseline and scenario
+        for code, (_, col) in SOILS.items():
+            rgba[grid.soil == code, :3] = _hex_rgb(col)
     else:
         q = np.where(show_scen, farmland_layer(grid, sc.cls), farmland_layer(grid, grid.cls))
         for i in range(4):
             rgba[q == i, :3] = _hex_rgb(FARM_COLORS[i][1])
-    rgba[..., 3] = np.where(grid.mask, 255, 0)
+    visible = grid.mask & (grid.soil > 0) if layer == "Soil type" else grid.mask
+    rgba[..., 3] = np.where(visible, 255, 0)
 
     big = rgba.repeat(scale, 0).repeat(scale, 1)
     if outline:  # dark ring around changed cells on the scenario side
