@@ -210,7 +210,8 @@ with tab_map:
         left, right = st.columns([1.75, 1], gap="large")
         with left:
             c1, c2, c3 = st.columns([1.3, 1, 1])
-            layers = ["Land cover", "Soil type", "Heat mitigation (HMI)", "Nutrient retention", "Farmland quality"]
+            farm_layer = "Farmland (field blocks)" if grid.farm is not None else "Farmland quality"
+            layers = ["Land cover", "Soil type", "Heat mitigation (HMI)", "Nutrient retention", farm_layer]
             if grid.soil is None:
                 layers.remove("Soil type")
             layer = c1.selectbox("Layer", layers)
@@ -228,8 +229,13 @@ with tab_map:
             st.markdown(legend_html(layer), unsafe_allow_html=True)
             credit = "Imagery: Esri World Imagery" if basemap == "Satellite" else "Basemap © OpenStreetMap contributors"
             soil_credit = " Soil: SGU soil-type map (CC0)." if grid.soil is not None else ""
+            if grid.farm is not None:
+                soil_credit += " Farmland: Jordbruksverket field blocks."
             st.caption(f"{credit}. Land cover: NMD2023 v2.1, Naturvårdsverket (CC0).{soil_credit} "
                        "Boundaries: Kommungränser Sverige, SCB urban areas, Naturvårdsverket.")
+            if layer == "Farmland (field blocks)":
+                st.caption("Jordbruksverket field blocks, 2025. In the scenario, farmland built on or turned into "
+                           "wetland is shown as no longer farmland. Quality classes are not yet loaded.")
             if layer == "Soil type":
                 st.caption("The soil map is the same in baseline and scenario; outlined cells show where the scenario "
                            "builds or restores on each soil. New wetlands go on peat, gyttja, clay, silt or alluvium first.")
@@ -462,7 +468,9 @@ with tab_method:
             ["Soil type (peat vs. mineral)", "SGU Jordarter 1:25 000–1:100 000 (main and thin surface layers)",
              soil_survey_text(grid) if grid.soil is not None
              else f"Not yet loaded for {study.municipality}", "CC0 (open)"],
-            ["Farmland and quality class", "Jordbruksverket field blocks; municipal arable-land class", "Field block", "[CONFIRM]"],
+            ["Farmland and quality class", "Jordbruksverket field blocks (jordbruksblock), 2025; quality classes pending",
+             "Block polygons, aggregated to 100 m" if grid.farm is not None else f"Not yet loaded for {study.municipality}",
+             "[CONFIRM]"],
             ["Land surface temperature", "Landsat 8/9 Collection 2", "30 m", "Open"],
             ["Air temperature, evapotranspiration", "SMHI stations; ERA5-Land", "Station; 9 km", "Open"],
             ["Elevation and catchments", "Lantmäteriet elevation model; SMHI sub-catchments", "[CONFIRM]", "[CONFIRM]"],

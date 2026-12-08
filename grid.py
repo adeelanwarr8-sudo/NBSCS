@@ -45,6 +45,15 @@ SOILS = {
 }
 WET_SUITABLE_SOILS = (1, 2, 3, 4)  # peat, gyttja, clay and silt, alluvial sediment
 
+# Farmland from Jordbruksverket's field blocks (nbs_pipeline/add_farmland.py); 0 = not farmland.
+FARM_BLOCKS = {
+    0: ("Not farmland", "#E3E6E2"),
+    1: ("Arable land", "#C08A3E"),
+    2: ("Pasture", "#9DBB6B"),
+    3: ("Wetland block", "#4F8FA0"),
+    4: ("Other block land", "#B7AFA3"),
+}
+
 STATION = (13, 12)  # (col, row) of the rail station
 TOWN_CENTRE = (15, 14)
 
@@ -68,6 +77,9 @@ class Grid:
     soil: np.ndarray | None = None     # main soil group per cell (SOILS); None = soil map not loaded
     organic: np.ndarray | None = None  # peat + gyttja share of the cell, % (real grid with soil map)
     soil_maptype: np.ndarray | None = None  # SGU survey method per cell (karttyp 2-5; 0 = none)
+    farm: np.ndarray | None = None          # main field-block group per cell (FARM_BLOCKS); None = not loaded
+    farm_arable: np.ndarray | None = None   # share of the cell in arable blocks, 0-1
+    farm_pasture: np.ndarray | None = None  # share of the cell in pasture blocks, 0-1
 
     @property
     def mask(self) -> np.ndarray:
@@ -138,9 +150,18 @@ def load_real_grid(parquet_path, area_geom_3006, infill_radius: float = 12.0) ->
             maptype = np.zeros((nr, nc), dtype=int)
             maptype[rr, cc] = sub["soil_maptype"].to_numpy()
         source += " and SGU soil map"
+    farm = farm_arable = farm_pasture = None
+    if "farm_main" in sub.columns:
+        farm = np.zeros((nr, nc), dtype=int)
+        farm[rr, cc] = sub["farm_main"].to_numpy()
+        farm_arable = np.zeros((nr, nc))
+        farm_arable[rr, cc] = sub["farm_arable"].to_numpy() / 100
+        farm_pasture = np.zeros((nr, nc))
+        farm_pasture[rr, cc] = sub["farm_pasture"].to_numpy() / 100
+        source += " and Jordbruksverket field blocks"
     return Grid(cls=cls, quality=None, d_centre=d_centre, d_river=arr("d_water_m", 1e9, 100),
                 d_station=d_centre, noise=_noise(c_abs, r_abs), real=True,
                 d_built=arr("d_built_m", 1e9, 100), canopy=arr("canopy_pct", np.nan),
                 x0=float(x_left), y0=float(y_top), source=source,
                 infill_radius=infill_radius, soil=soil, organic=organic,
-                soil_maptype=maptype)
+                soil_maptype=maptype, farm=farm, farm_arable=farm_arable, farm_pasture=farm_pasture)

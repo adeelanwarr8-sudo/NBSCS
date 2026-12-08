@@ -66,7 +66,15 @@ def compute_kpis(grid: Grid, sc: Scenario, lv: Levers, acc: Accounting) -> list[
 
     # Farmland (Section 8.2).
     base_on_edge = grid.cls[sc.edge_mask]
-    if grid.quality is None:  # quality classes not yet loaded: every arable hectare weighs 1.0
+    wet_new = (sc.cls == WET) & (grid.cls != WET)
+    if grid.farm is not None and grid.quality is None:
+        # Field blocks loaded, quality classes not yet: arable hectares weigh 1.0, pasture 0.3.
+        ar, pa = grid.farm_arable[sc.edge_mask].sum(), grid.farm_pasture[sc.edge_mask].sum()
+        q_loss = float(ar + 0.3 * pa)
+        ar_w, pa_w = grid.farm_arable[wet_new].sum(), grid.farm_pasture[wet_new].sum()
+        q_note = (f"Field blocks: {ar:.0f} ha arable and {pa:.0f} ha pasture built on; wetlands take a further "
+                  f"{ar_w:.0f} ha arable and {pa_w:.0f} ha pasture. Quality classes pending")
+    elif grid.quality is None:  # quality classes not yet loaded: every arable hectare weighs 1.0
         q_loss = float(sum(1.0 if b == ARABLE else 0.3 for b in base_on_edge))
         q_note = "Unweighted: quality classes pending"
     else:
@@ -134,5 +142,12 @@ def retention_layer(cls: np.ndarray) -> np.ndarray:
 
 
 def farmland_layer(grid: Grid, cls: np.ndarray) -> np.ndarray:
+    """Quality class per cell (1-3; 0 = not farmland). Without quality data every farmland cell is class 2."""
     quality = grid.quality if grid.quality is not None else np.full(cls.shape, 2)
     return np.where(np.isin(cls, (ARABLE, GRASS)), quality, 0)
+
+
+def farm_block_layer(grid: Grid, cls: np.ndarray) -> np.ndarray:
+    """Field-block group per cell (FARM_BLOCKS); farmland built on or turned to wetland drops out."""
+    lost = (cls != grid.cls) & np.isin(cls, (DENSE, LOW, WET))
+    return np.where(lost, 0, grid.farm)
