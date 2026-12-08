@@ -227,6 +227,8 @@ with tab_map:
             c1, c2, c3 = st.columns([1.3, 1, 1])
             farm_layer = "Farmland (field blocks)" if grid.farm is not None else "Farmland quality"
             layers = ["Land cover", "Residents", "Soil type", "Heat mitigation (HMI)", "Nutrient retention", farm_layer]
+            if grid.farm is not None and grid.quality is not None:
+                layers.append("Farmland quality")
             if grid.soil is None:
                 layers.remove("Soil type")
             if grid.pop is None:
@@ -258,12 +260,19 @@ with tab_map:
                 soil_credit += " Stations: © OpenStreetMap contributors (ODbL)."
             if grid.lst is not None:
                 soil_credit += " Surface temperature: Landsat 8–9, USGS/NASA."
+            if grid.fq_weight is not None:
+                soil_credit += " Farmland soils: DSMS 2025, SLU (CC-BY 4.0; Piikki & Söderström 2019)."
             st.caption(f"{credit}. Land cover: NMD2023 v2.1, Naturvårdsverket (CC0).{soil_credit} "
                        "Boundaries: Kommungränser Sverige, SCB urban areas, Naturvårdsverket.")
             if layer == "Surface temperature (summer)":
                 st.caption("Median land surface temperature on clear June–August days, 2022–2026, Landsat 8 and 9 "
                            "around midday. In the scenario, changed cells take the study area's average for their new "
                            "land cover, and green roofs cool dense and industrial cells.")
+            if layer == "Farmland quality" and grid.fq_weight is not None:
+                st.caption("Soil-based indicator from SLU's digital soil map of arable land (DSMS 2025): High = loams and "
+                           "medium clays; Medium = sandy loams and other clays; Lower = sands, loamy sands, very heavy clays "
+                           "and organic soils. Not the official arable-land classification. Pixel values are uncertain; "
+                           "averages over many cells are more reliable.")
             if layer == "Residents":
                 st.caption(f"{grid.pop['pop_total'][grid.mask].sum():,.0f} residents in the study area (SCB, "
                            "31 December 2025), spread from 1 km squares to 100 m cells by building share. "
@@ -503,7 +512,9 @@ with tab_method:
             ["Soil type (peat vs. mineral)", "SGU Jordarter 1:25 000–1:100 000 (main and thin surface layers)",
              soil_survey_text(grid) if grid.soil is not None
              else f"Not yet loaded for {study.municipality}", "CC0 (open)"],
-            ["Farmland and quality class", "Jordbruksverket field blocks (jordbruksblock), 2025; quality classes pending",
+            ["Farmland and quality class", "Jordbruksverket field blocks (jordbruksblock), 2025; quality: soil-based indicator from "
+             "SLU's DSMS 2025 (clay, sand, organic flag; Piikki & Söderström 2019), as the official åkermarksklassning exists only "
+             "as a 1970s map" + ("" if grid.fq_weight is not None else f" (indicator not available for {study.municipality})"),
              "Block polygons, aggregated to 100 m" if grid.farm is not None else f"Not yet loaded for {study.municipality}",
              "[CONFIRM]"],
             ["Land surface temperature", "Landsat 8/9 Collection 2", "30 m", "Open"],
@@ -538,7 +549,8 @@ with tab_method:
         ["Air temperature, residents in hottest cells", "InVEST Urban Cooling, calibrated on Landsat and SMHI data", "Emulated", "Air temperature on a hot summer day"],
         ["Residents in hottest 10% of cells (now)", "Change in residents living in the 10% hottest populated cells (baseline threshold); new homes add residents", "Emulated", "Landsat surface temperature with 200 m neighbourhood cooling; scenario changes from class averages; also reported for children 0–4, aged 65+ and 80+, and women"],
         ["N and P export", "InVEST Nutrient Delivery Ratio", "Emulated", "Swedish leaching coefficients; relative change"],
-        ["Arable land lost, quality-weighted", "Converted hectares × weight by arable-land class", "Exact", "Class 1 = 1.0, class 2 = 0.7, class 3 = 0.4"],
+        ["Arable land lost, quality-weighted", "Arable block hectares built on × weight by quality level; pasture × 0.3", "Exact",
+         "High (class 1) = 1.0, Medium (class 2) = 0.7, Lower (class 3) = 0.4; levels from USDA texture: loams and medium clays High, sandy loams Medium, sands, very heavy clays and organic soils Lower"],
         ["Greenfield land take", "Hectares of non-built land converted to built-up", "Exact", "Wetland conversion reported separately"],
     ], columns=["Result", "Method", "Type", "Main assumption"]), hide_index=True, width="stretch")
 

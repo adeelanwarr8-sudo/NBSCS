@@ -58,4 +58,12 @@ python add_lst.py grid_stockholm.parquet Stockholm_LST_NDVIe_summer_2022_2026.ti
 
 Inputs: two Earth Engine exports for June–August 2022–2026 (Landsat 8 and 9, 30 m, bands median, 90th percentile, clear count). The first computes LST from top-of-atmosphere brightness temperature with NDVI-based emissivity and has no gaps; the second is the USGS Collection 2 surface temperature, which is atmospherically corrected but missing where the ASTER emissivity dataset is missing (44% of the Stockholm box). The first is calibrated to the second with a linear fit where both exist (Kristianstad r = 0.989, Stockholm r = 0.925), then averaged to 100 m. Output columns: `lst_c`, `lst_p90_c` (°C) and `lst_n`.
 
-Data: NMD2023 v2.1 and NMD2023 object height/cover v1.0, Naturvårdsverket, CC0. Jordarter 1:25 000–1:100 000, SGU, CC0. Jordbruksblock 2025, Jordbruksverket. Statistik på rutor 2025, SCB. Stations © OpenStreetMap contributors, ODbL. Landsat 8–9, USGS/NASA.
+## Add the farmland quality indicator (Kristianstad)
+
+```bash
+python add_farm_quality.py grid_kristianstad.parquet K_DSMS2025_LER.tif K_DSMS2025_SAND.tif K_DSMS2025_ORGANISK.tif K_DSMS2025_ORGANISK_KLASSER.tif
+```
+
+Input: DSMS 2025, SLU's digital soil map of arable land (Digitala åkermarkskartan, 20 m, CC-BY 4.0; downloaded from SGU's Lerhaltskartan page): clay, sand, organic-soil flag and organic matter. Each 20 m pixel gets a USDA texture class and a level: High (loam, silt loam, clay loam, silty clay loam, sandy clay loam), Medium (sandy loam, silt, sandy clay, silty clay, clay up to 60%), Lower (loamy sand, sand, clay over 60%, organic soils). Organic matter is not used for the level because SLU notes its predictions are quite uncertain. Output columns: `fq_high`, `fq_med`, `fq_low` (%), `fq_weight` (High 1.0, Medium 0.7, Lower 0.4), `fq_class`, `clay_pct`, `sand_pct`, `som_pct`, `organic_farm_pct`. Kristianstad: 14% High, 56% Medium, 30% Lower of mapped pixels. Cite: Piikki, K., Söderström, M. 2019, Geoderma 352, 342–350.
+
+Data: NMD2023 v2.1 and NMD2023 object height/cover v1.0, Naturvårdsverket, CC0. Jordarter 1:25 000–1:100 000, SGU, CC0. Jordbruksblock 2025, Jordbruksverket. Statistik på rutor 2025, SCB. Stations © OpenStreetMap contributors, ODbL. Landsat 8–9, USGS/NASA. DSMS 2025, SLU, CC-BY 4.0.

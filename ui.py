@@ -17,8 +17,8 @@ LST_BINS = [(-99, 20, "Below 20 °C", "#2C7BB6"), (20, 24, "20–24", "#ABD9E9")
 POP_BINS = [(0, 1, "No residents", "#F2F2EE"), (1, 10, "1–10 per ha", "#E4E1F0"),
             (10, 50, "10–50", "#C3BCE0"), (50, 150, "50–150", "#9A8DCB"),
             (150, 300, "150–300", "#6E5BAF"), (300, 1e9, "300+", "#45317F")]
-FARM_COLORS = {0: ("Not farmland", "#E3E6E2"), 1: ("Class 1 (top)", "#7A4E1D"),
-               2: ("Class 2", "#B9874A"), 3: ("Class 3", "#E3C68F")}
+FARM_COLORS = {0: ("Not farmland", "#E3E6E2"), 1: ("High (class 1)", "#7A4E1D"),
+               2: ("Medium (class 2)", "#B9874A"), 3: ("Lower (class 3)", "#E3C68F")}
 
 CSS = """
 <style>

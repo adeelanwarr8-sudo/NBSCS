@@ -70,7 +70,19 @@ def compute_kpis(grid: Grid, sc: Scenario, lv: Levers, acc: Accounting) -> list[
     # Farmland (Section 8.2).
     base_on_edge = grid.cls[sc.edge_mask]
     wet_new = (sc.cls == WET) & (grid.cls != WET)
-    if grid.farm is not None and grid.quality is None:
+    if grid.farm is not None and grid.fq_weight is not None:
+        # Field blocks and the soil-based quality indicator: arable hectares weigh High 1.0, Medium 0.7,
+        # Lower 0.4 (cells without soil data 0.7); pasture 0.3.
+        e = sc.edge_mask
+        ar, pa = grid.farm_arable[e], grid.farm_pasture[e]
+        w = np.nan_to_num(grid.fq_weight[e], nan=0.7)
+        q_loss = float((ar * w).sum() + 0.3 * pa.sum())
+        hi, me, lo = (float((ar * grid.fq_shares[k][e]).sum()) for k in (1, 2, 3))
+        ar_w = grid.farm_arable[wet_new].sum()
+        q_note = (f"Arable land built on: {ar.sum():.0f} ha (High {hi:.0f}, Medium {me:.0f}, Lower {lo:.0f}); "
+                  f"pasture {pa.sum():.0f} ha. Wetlands take a further {ar_w:.0f} ha arable. "
+                  "Soil-based quality indicator (SLU), not the official classification")
+    elif grid.farm is not None and grid.quality is None:
         # Field blocks loaded, quality classes not yet: arable hectares weigh 1.0, pasture 0.3.
         ar, pa = grid.farm_arable[sc.edge_mask].sum(), grid.farm_pasture[sc.edge_mask].sum()
         q_loss = float(ar + 0.3 * pa)
@@ -242,6 +254,10 @@ def retention_layer(cls: np.ndarray) -> np.ndarray:
 def farmland_layer(grid: Grid, cls: np.ndarray) -> np.ndarray:
     """Quality class per cell (1-3; 0 = not farmland). Without quality data every farmland cell is class 2."""
     quality = grid.quality if grid.quality is not None else np.full(cls.shape, 2)
+    if grid.real and grid.farm is not None:
+        # Arable and pasture blocks still farmed in the scenario; blocks without soil data show as class 2.
+        farmed = np.isin(farm_block_layer(grid, cls), (1, 2))
+        return np.where(farmed, np.where(quality > 0, quality, 2), 0)
     return np.where(np.isin(cls, (ARABLE, GRASS)), quality, 0)
 
 

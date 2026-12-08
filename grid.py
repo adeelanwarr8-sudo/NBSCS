@@ -89,6 +89,8 @@ class Grid:
     farm_arable: np.ndarray | None = None   # share of the cell in arable blocks, 0-1
     farm_pasture: np.ndarray | None = None  # share of the cell in pasture blocks, 0-1
     pop: dict | None = None                 # residents per cell by group (POP_GROUPS); None = not loaded
+    fq_weight: np.ndarray | None = None     # farmland loss weight per cell from the soil indicator (1.0/0.7/0.4 mix)
+    fq_shares: dict | None = None           # share (0-1) of each level per cell: {1: High, 2: Medium, 3: Lower}
     lst: np.ndarray | None = None           # median summer land surface temperature, °C (Landsat 2022-2026)
     lst_p90: np.ndarray | None = None       # 90th percentile summer land surface temperature, °C
 
@@ -170,6 +172,13 @@ def load_real_grid(parquet_path, area_geom_3006, infill_radius: float = 12.0) ->
         farm_pasture = np.zeros((nr, nc))
         farm_pasture[rr, cc] = sub["farm_pasture"].to_numpy() / 100
         source += " and Jordbruksverket field blocks"
+    quality = fq_weight = fq_shares = None
+    if "fq_class" in sub.columns:
+        quality = np.zeros((nr, nc), dtype=int)
+        quality[rr, cc] = sub["fq_class"].to_numpy()
+        fq_weight = arr("fq_weight", np.nan)
+        fq_shares = {k: arr(col, 0.0) / 100 for k, col in ((1, "fq_high"), (2, "fq_med"), (3, "fq_low"))}
+        source += " and SLU soil map of arable land"
     lst = lst_p90 = None
     if "lst_c" in sub.columns:
         lst = arr("lst_c", np.nan)
@@ -188,10 +197,11 @@ def load_real_grid(parquet_path, area_geom_3006, infill_radius: float = 12.0) ->
             a[rr, cc] = sub[key].to_numpy()
             pop[key] = a
         source += " and SCB population 2025"
-    return Grid(cls=cls, quality=None, d_centre=d_centre, d_river=arr("d_water_m", 1e9, 100),
+    return Grid(cls=cls, quality=quality, d_centre=d_centre, d_river=arr("d_water_m", 1e9, 100),
                 d_station=d_station, noise=_noise(c_abs, r_abs), real=True,
                 d_built=arr("d_built_m", 1e9, 100), canopy=arr("canopy_pct", np.nan),
                 x0=float(x_left), y0=float(y_top), source=source,
                 infill_radius=infill_radius, soil=soil, organic=organic,
                 soil_maptype=maptype, farm=farm, farm_arable=farm_arable, farm_pasture=farm_pasture,
-                pop=pop, stations=stations, lst=lst, lst_p90=lst_p90)
+                pop=pop, stations=stations, lst=lst, lst_p90=lst_p90,
+                fq_weight=fq_weight, fq_shares=fq_shares)
