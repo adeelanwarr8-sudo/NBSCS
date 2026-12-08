@@ -50,4 +50,12 @@ python add_stations.py grid_stockholm.parquet STATIONS.geojson aoi_stockholm_mun
 
 Input: an overpass-turbo GeoJSON export of rail, metro, tram and light-rail stations and bus terminals (the query is in the project notes). Ferry terminals and unnamed points are left out, and points of the same type and name within 300 m are merged. Output: `d_station_m` in the grid (metres to the nearest station) and the cleaned stations inside the municipality as GeoJSON for the map. Stations just outside the municipality are not counted.
 
-Data: NMD2023 v2.1 and NMD2023 object height/cover v1.0, Naturvårdsverket, CC0. Jordarter 1:25 000–1:100 000, SGU, CC0. Jordbruksblock 2025, Jordbruksverket. Statistik på rutor 2025, SCB. Stations © OpenStreetMap contributors, ODbL.
+## Add the summer surface temperature
+
+```bash
+python add_lst.py grid_stockholm.parquet Stockholm_LST_NDVIe_summer_2022_2026.tif --usgs Stockholm_LST_summer_2022_2026.tif
+```
+
+Inputs: two Earth Engine exports for June–August 2022–2026 (Landsat 8 and 9, 30 m, bands median, 90th percentile, clear count). The first computes LST from top-of-atmosphere brightness temperature with NDVI-based emissivity and has no gaps; the second is the USGS Collection 2 surface temperature, which is atmospherically corrected but missing where the ASTER emissivity dataset is missing (44% of the Stockholm box). The first is calibrated to the second with a linear fit where both exist (Kristianstad r = 0.989, Stockholm r = 0.925), then averaged to 100 m. Output columns: `lst_c`, `lst_p90_c` (°C) and `lst_n`.
+
+Data: NMD2023 v2.1 and NMD2023 object height/cover v1.0, Naturvårdsverket, CC0. Jordarter 1:25 000–1:100 000, SGU, CC0. Jordbruksblock 2025, Jordbruksverket. Statistik på rutor 2025, SCB. Stations © OpenStreetMap contributors, ODbL. Landsat 8–9, USGS/NASA.

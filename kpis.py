@@ -142,9 +142,44 @@ def _local_mean(v: np.ndarray, valid: np.ndarray, r: int = 2) -> np.ndarray:
     return box(x) / np.maximum(box(w), 1e-9)
 
 
+# Green roofs on dense and industrial cells: a vegetated roof can be 10-20 °C cooler than a dark roof at
+# midday; with flat roofs about a third of the building area and buildings about 40% of a dense cell, a
+# fully greened roof stock lowers the cell's surface temperature by roughly 1.5 °C, so 0.015 °C per %.
+ROOF_LST_PER_PCT = 0.015
+
+
+def class_lst(grid: Grid) -> dict:
+    """Median summer surface temperature of each land-cover class in the study area (°C)."""
+    out = {}
+    for c in np.unique(grid.cls[grid.mask]):
+        v = grid.lst[grid.mask & (grid.cls == c)]
+        v = v[np.isfinite(v)]
+        if v.size:
+            out[int(c)] = float(np.median(v))
+    return out
+
+
+def scenario_lst(grid: Grid, cls: np.ndarray, roofs: int, cm: dict | None = None) -> np.ndarray:
+    """Surface temperature after a scenario: each changed cell shifts by the difference between the
+    study area's median for its new and old class; green roofs cool dense and industrial cells."""
+    cm = cm if cm is not None else class_lst(grid)
+    v = grid.lst.copy()
+    changed = (cls != grid.cls) & grid.mask
+    if changed.any():
+        new = np.array([cm.get(int(c), np.nan) for c in cls[changed]])
+        old = np.array([cm.get(int(c), np.nan) for c in grid.cls[changed]])
+        v[changed] = v[changed] + np.nan_to_num(new - old)
+    return v - np.where(np.isin(cls, (DENSE, IND)), roofs * ROOF_LST_PER_PCT, 0)
+
+
 def heat_index(grid: Grid, cls: np.ndarray, roofs: int) -> np.ndarray:
     """Cell heat index used for exposure: half the cell itself, half its surroundings within about 200 m,
-    so trees and wetlands also cool neighbouring homes. A placeholder until Landsat and InVEST arrive."""
+    so trees and wetlands also cool neighbouring homes. With Landsat loaded it is surface temperature (°C);
+    otherwise a land-cover placeholder."""
+    if grid.lst is not None:
+        v = scenario_lst(grid, cls, roofs)
+        valid = grid.mask & np.isfinite(v)
+        return np.where(valid, 0.5 * np.nan_to_num(v) + 0.5 * _local_mean(np.nan_to_num(v), valid), np.nan)
     # Class value plus small cell-to-cell variation, without the 0-1 cap of the map layer (the cap creates
     # ties at the threshold). Green roofs cool the street below only slightly: about 0.3 °C at 100% of
     # roofs, against roughly 6 °C between dense blocks and forest, hence 0.0005 per % of roofs.
@@ -180,7 +215,9 @@ def heat_exposure(grid: Grid, sc: Scenario, lv: Levers) -> tuple[float, str]:
     exposed = float((total * hot_b).sum())
     note = (f"Of the change: children 0–4 {fmt(out['pop_0_4'])}, aged 65+ {fmt(out['pop_65plus'])}, "
             f"aged 80+ {fmt(out['pop_80plus'])}, women {fmt(out['pop_women'])}. "
-            f"Baseline: {exposed:,.0f} residents in these cells. Heat index is a placeholder until Landsat and InVEST")
+            f"Baseline: {exposed:,.0f} residents in these cells. "
+            + ("Landsat summer surface temperature 2022–2026; scenario changes estimated from class averages"
+               if grid.lst is not None else "Heat index is a placeholder until Landsat and InVEST"))
     return out["pop_total"], note
 
 

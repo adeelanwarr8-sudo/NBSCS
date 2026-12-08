@@ -231,6 +231,8 @@ with tab_map:
                 layers.remove("Soil type")
             if grid.pop is None:
                 layers.remove("Residents")
+            if grid.lst is not None:
+                layers.insert(2, "Surface temperature (summer)")
             layer = c1.selectbox("Layer", layers)
             basemap = c2.radio("Basemap", ["Map", "Satellite"], index=1, horizontal=True, key="basemap")
             outline = c3.checkbox("Outline changed cells", value=True)
@@ -254,8 +256,14 @@ with tab_map:
                 soil_credit += " Population: SCB statistik på rutor 2025."
             if grid.stations:
                 soil_credit += " Stations: © OpenStreetMap contributors (ODbL)."
+            if grid.lst is not None:
+                soil_credit += " Surface temperature: Landsat 8–9, USGS/NASA."
             st.caption(f"{credit}. Land cover: NMD2023 v2.1, Naturvårdsverket (CC0).{soil_credit} "
                        "Boundaries: Kommungränser Sverige, SCB urban areas, Naturvårdsverket.")
+            if layer == "Surface temperature (summer)":
+                st.caption("Median land surface temperature on clear June–August days, 2022–2026, Landsat 8 and 9 "
+                           "around midday. In the scenario, changed cells take the study area's average for their new "
+                           "land cover, and green roofs cool dense and industrial cells.")
             if layer == "Residents":
                 st.caption(f"{grid.pop['pop_total'][grid.mask].sum():,.0f} residents in the study area (SCB, "
                            "31 December 2025), spread from 1 km squares to 100 m cells by building share. "
@@ -499,6 +507,10 @@ with tab_method:
              "Block polygons, aggregated to 100 m" if grid.farm is not None else f"Not yet loaded for {study.municipality}",
              "[CONFIRM]"],
             ["Land surface temperature", "Landsat 8/9 Collection 2", "30 m", "Open"],
+            ["Land surface temperature, summer", "Landsat 8 and 9, June–August 2022–2026, median of clear scenes (Earth Engine); "
+             "brightness temperature with NDVI-based emissivity, calibrated to the USGS Collection 2 product, which has gaps in Stockholm",
+             "30 m, averaged to 100 m" if grid.lst is not None else f"Not yet loaded for {study.municipality}",
+             "Public domain (USGS)"],
             ["Air temperature, evapotranspiration", "SMHI stations; ERA5-Land", "Station; 9 km", "Open"],
             ["Public-transport stations (rail, metro, tram, bus terminal)", "OpenStreetMap via Overpass, December 2026; ferries left out",
              "Points; distance to nearest station per 100 m cell" if grid.stations else f"Not yet loaded for {study.municipality}",
@@ -524,7 +536,7 @@ with tab_method:
         ["Change in carbon stock", "Four carbon pools per land-cover class; matches the InVEST Carbon model", "Exact", "Swedish inventory values, else IPCC Tier 1"],
         ["Avoided transport emissions", "New residents × car km by density and station distance × fleet emission factor", "Exact (proxy)", "Compared with housing the same residents at the town edge"],
         ["Air temperature, residents in hottest cells", "InVEST Urban Cooling, calibrated on Landsat and SMHI data", "Emulated", "Air temperature on a hot summer day"],
-        ["Residents in hottest 10% of cells (now)", "Change in residents living in the 10% hottest populated cells (baseline threshold); new homes add residents", "Placeholder", "Heat index from land cover with 200 m neighbourhood cooling; also reported for children 0–4, aged 65+ and 80+, and women"],
+        ["Residents in hottest 10% of cells (now)", "Change in residents living in the 10% hottest populated cells (baseline threshold); new homes add residents", "Emulated", "Landsat surface temperature with 200 m neighbourhood cooling; scenario changes from class averages; also reported for children 0–4, aged 65+ and 80+, and women"],
         ["N and P export", "InVEST Nutrient Delivery Ratio", "Emulated", "Swedish leaching coefficients; relative change"],
         ["Arable land lost, quality-weighted", "Converted hectares × weight by arable-land class", "Exact", "Class 1 = 1.0, class 2 = 0.7, class 3 = 0.4"],
         ["Greenfield land take", "Hectares of non-built land converted to built-up", "Exact", "Wetland conversion reported separately"],

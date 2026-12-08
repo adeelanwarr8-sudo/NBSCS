@@ -12,6 +12,8 @@ from scenarios import Scenario
 GREEN_INK, ORANGE_INK, NEUTRAL_INK = "#1F6B52", "#B5541C", "#16211C"
 HEAT_COLORS = ["#FDF3EA", "#F7D3B5", "#EFA978", "#D9773F", "#A84A16"]
 RET_COLORS = ["#F1F5F4", "#CFE6E1", "#9CCBC2", "#5FA79A", "#2C7A6C"]
+LST_BINS = [(-99, 20, "Below 20 °C", "#2C7BB6"), (20, 24, "20–24", "#ABD9E9"), (24, 27, "24–27", "#FFFFBF"),
+            (27, 30, "27–30", "#FDD38A"), (30, 33, "30–33", "#F4834F"), (33, 99, "33 °C and above", "#C2252C")]
 POP_BINS = [(0, 1, "No residents", "#F2F2EE"), (1, 10, "1–10 per ha", "#E4E1F0"),
             (10, 50, "10–50", "#C3BCE0"), (50, 150, "50–150", "#9A8DCB"),
             (150, 300, "150–300", "#6E5BAF"), (300, 1e9, "300+", "#45317F")]
@@ -117,6 +119,8 @@ def legend_html(layer: str) -> str:
         items = [FARM_BLOCKS[k] for k in (1, 2, 3, 4, 0)]
     elif layer == "Residents":
         items = [(name, col) for _, _, name, col in POP_BINS]
+    elif layer == "Surface temperature (summer)":
+        items = [(name, col) for _, _, name, col in LST_BINS]
     else:
         items = [FARM_COLORS[i] for i in (1, 2, 3, 0)]
     parts = [f'<span><span class="sw" style="background:{c}"></span>{html.escape(n)}</span>' for n, c in items]
@@ -323,6 +327,11 @@ def grid_overlay_png(grid, sc, layer: str, swipe_pct: int, outline: bool, roofs:
     elif layer == "Soil type":  # the soil does not change between baseline and scenario
         for code, (_, col) in SOILS.items():
             rgba[grid.soil == code, :3] = _hex_rgb(col)
+    elif layer == "Surface temperature (summer)":
+        from kpis import scenario_lst
+        t = np.where(show_scen, scenario_lst(grid, sc.cls, roofs), grid.lst)
+        for lo, hi, _, col in LST_BINS:
+            rgba[(t >= lo) & (t < hi), :3] = _hex_rgb(col)
     elif layer == "Residents":
         from scenarios import RESIDENTS_PER_CELL
         new = np.zeros(grid.cls.shape)

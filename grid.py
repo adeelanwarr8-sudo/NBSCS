@@ -89,6 +89,8 @@ class Grid:
     farm_arable: np.ndarray | None = None   # share of the cell in arable blocks, 0-1
     farm_pasture: np.ndarray | None = None  # share of the cell in pasture blocks, 0-1
     pop: dict | None = None                 # residents per cell by group (POP_GROUPS); None = not loaded
+    lst: np.ndarray | None = None           # median summer land surface temperature, °C (Landsat 2022-2026)
+    lst_p90: np.ndarray | None = None       # 90th percentile summer land surface temperature, °C
 
     @property
     def mask(self) -> np.ndarray:
@@ -168,6 +170,11 @@ def load_real_grid(parquet_path, area_geom_3006, infill_radius: float = 12.0) ->
         farm_pasture = np.zeros((nr, nc))
         farm_pasture[rr, cc] = sub["farm_pasture"].to_numpy() / 100
         source += " and Jordbruksverket field blocks"
+    lst = lst_p90 = None
+    if "lst_c" in sub.columns:
+        lst = arr("lst_c", np.nan)
+        lst_p90 = arr("lst_p90_c", np.nan)
+        source += " and Landsat summer surface temperature"
     stations = "d_station_m" in sub.columns
     d_station = arr("d_station_m", 1e9, 100) if stations else d_centre
     if stations:
@@ -187,4 +194,4 @@ def load_real_grid(parquet_path, area_geom_3006, infill_radius: float = 12.0) ->
                 x0=float(x_left), y0=float(y_top), source=source,
                 infill_radius=infill_radius, soil=soil, organic=organic,
                 soil_maptype=maptype, farm=farm, farm_arable=farm_arable, farm_pasture=farm_pasture,
-                pop=pop, stations=stations)
+                pop=pop, stations=stations, lst=lst, lst_p90=lst_p90)
