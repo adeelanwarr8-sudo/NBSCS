@@ -81,6 +81,22 @@ Needs the finished grids (population and stations) and the municipality boundari
 
 Rerun it whenever the population, stations or elasticities change.
 
+## Check the farmland module against a GIS overlay
+
+```
+python verify_farmland.py K_Jordbruksblock.gpkg grid_kristianstad.parquet aoi_kristianstad_core.geojson --out check_k.gpkg
+python verify_farmland.py S_Jordbruksblock.gpkg grid_stockholm.parquet aoi_stockholm_municipality.geojson --out check_s.gpkg
+```
+
+Runs two scenarios (default levers, and all growth at the edge). The cells built on and the cells restored to wetland are written as 100 m squares and intersected with the original field-block polygons (dissolved per group). The hectares found this way are compared with what `farmland.py` reports from the grid. The GeoPackage holds the squares and the overlay for a check in QGIS. Result, December 2026:
+
+| Study area | Largest difference | Built on, arable (module vs overlay) |
+|---|---|---|
+| Kristianstad core | 1.5% (3.64 vs 3.59 ha arable turned to wetland) | default 15.66 vs 15.62 ha; all edge 40.45 vs 40.38 ha |
+| Stockholm municipality | 0.4% | default 10.87 vs 10.87 ha; all edge 29.97 vs 29.96 ha |
+
+The small differences come from rasterising the blocks at 10 m.
+
 ## Benchmark the carbon module against InVEST
 
 ```bash

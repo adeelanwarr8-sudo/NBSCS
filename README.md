@@ -2,7 +2,7 @@
 
 Streamlit interface for NBS-CarbonSim, a spatial decision-support prototype for comparing land-use and nature-based solution (NBS) scenarios. This version implements the full interface from Section 10 of the technical design document, on real NMD-based grids for Stockholm and Kristianstad.
 
-> **Status:** the interface is complete and working. **Both Stockholm and Kristianstad run on real 100 m grids** built from NMD2023 v2.1 land cover and tree canopy, drawn on a real basemap. Carbon, transport and farmland results use cited values; **air-temperature and nutrient results are still illustrative placeholders**, not model output.
+> **Status:** the interface is complete and working. **Both Stockholm and Kristianstad run on real 100 m grids** built from NMD2023 v2.1 land cover and tree canopy, drawn on a real basemap. Carbon, transport and farmland results come from their own modules; **air-temperature and nutrient results are still illustrative placeholders**, not model output.
 
 ## Run it
 
@@ -42,6 +42,9 @@ All files sit in one flat folder.
 | `test_carbon.py` | Unit tests for the carbon module (`python -m pytest test_carbon.py`) |
 | `transport.py` | Transport module (§8.1): car km per resident from residents per km², distance to the centre and to the nearest station (Ewing & Cervero 2010 elasticities, intercept per municipality); avoided emissions of infill residents against the town-edge reference; fleet factor by electric-car share; ranges from 200 draws |
 | `transport_params.csv` | Elasticities, calibration targets (Kolada/Trafikanalys car km per resident 2024: Stockholm 4,293 km, Kristianstad 6,273 km), emission factors and the fitted intercepts, each with a source |
+| `farmland.py` | Farmland module (§8.2): arable and pasture block hectares built on, arable split by soil-quality level, quality-weighted loss with a low–high range, greenfield land take, and land restored to wetland reported separately as reversible; Miljöbalken 3 kap. 4 § note |
+| `farmland_weights.csv` | Weights per quality level and for pasture, with low and high values; the model's own, awaiting agreement with the project team |
+| `test_farmland.py` | Unit tests for the farmland module |
 | `test_transport.py` | Unit tests for the transport module, including that the fit reproduces both municipal averages |
 | `benchmark_invest_carbon.py` | Compares the carbon stock with the InVEST Carbon model; run where InVEST is installed (see `PIPELINE.md`) |
 | `optimiser.py` | Placeholder search with Pareto front and weighted scoring (§9.5) |

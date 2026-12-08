@@ -6,7 +6,8 @@ import numpy as np
 import plotly.graph_objects as go
 
 from grid import CLASS_ORDER, CLASSES, COLS, ROWS, FARM_BLOCKS, SOILS, Grid
-from kpis import Kpi, farm_block_layer, farmland_layer, fmt, heat_layer, retention_layer
+from farmland import farm_block_layer, farmland_layer
+from kpis import Kpi, fmt, heat_layer, retention_layer
 from scenarios import Scenario
 
 GREEN_INK, ORANGE_INK, NEUTRAL_INK = "#1F6B52", "#B5541C", "#16211C"

@@ -193,7 +193,7 @@ with head_r:
     with st.popover("Export", width="stretch"):
         settings = {"study_area": {"municipality": study.municipality, "area_km2": round(study.area_km2, 2),
                                    "type": "custom" if area_choice == "Custom area" else "preset"}, "levers": asdict(lv), "accounting": asdict(acc),
-                    "exported": date.today().isoformat(), "engine": "v0.3 (carbon and transport modules; cooling and nutrients illustrative)"}
+                    "exported": date.today().isoformat(), "engine": "v0.4 (carbon, transport and farmland modules; cooling and nutrients illustrative)"}
         st.download_button("Scenario settings (JSON)", json.dumps(settings, indent=2), "nbs_carbonsim_scenario.json",
                            "application/json", width="stretch")
         kpi_df = pd.DataFrame([{"result": k.title, "central": k.central, "low": k.low, "high": k.high,
@@ -506,7 +506,7 @@ with tab_opt:
 # ---------------- tab 4: method ----------------
 with tab_method:
     st.markdown(f"### Method · {study.municipality}")
-    st.caption("Engine v0.3 · parameters v0.3 · surrogate not yet trained")
+    st.caption("Engine v0.4 · parameters v0.4 · surrogate not yet trained")
     m_left, m_right = st.columns([1.6, 1], gap="large")
     with m_left:
         st.markdown("#### Data sources")
@@ -555,9 +555,9 @@ with tab_method:
         ["Air temperature, residents in hottest cells", "InVEST Urban Cooling, calibrated on Landsat and SMHI data", "Emulated", "Air temperature on a hot summer day"],
         ["Residents in hottest 10% of cells (now)", "Change in residents living in the 10% hottest populated cells (baseline threshold); new homes add residents", "Emulated", "Landsat surface temperature with 200 m neighbourhood cooling; scenario changes from class averages; also reported for children 0–4, aged 65+ and 80+, and women"],
         ["N and P export", "InVEST Nutrient Delivery Ratio", "Emulated", "Swedish leaching coefficients; relative change"],
-        ["Arable land lost, quality-weighted", "Arable block hectares built on × weight by quality level; pasture × 0.3", "Exact",
-         "High (class 1) = 1.0, Medium (class 2) = 0.7, Lower (class 3) = 0.4; levels from USDA texture: loams and medium clays High, sandy loams Medium, sands, very heavy clays and organic soils Lower"],
-        ["Greenfield land take", "Hectares of non-built land converted to built-up", "Exact", "Wetland conversion reported separately"],
+        ["Arable land lost, quality-weighted", "Arable block hectares built on × weight by quality level, plus pasture × 0.3 (farmland.py)", "Exact",
+         "High (class 1) = 1.0, Medium (class 2) = 0.7, Lower (class 3) = 0.4, no soil data 0.7; Stockholm has no quality layer, so arable counts 1.0. Levels from USDA texture: loams and medium clays High, sandy loams Medium, sands, very heavy clays and organic soils Lower. Range = all weights at their low or high value. Land restored to wetland is not counted. Context: Miljöbalken 3 kap. 4 §"],
+        ["Greenfield land take", "Hectares of non-built land converted to built-up", "Exact", "Farmland restored to wetland is reported in the card note as reversible, not as land take"],
     ], columns=["Result", "Method", "Type", "Main assumption"]), hide_index=True, width="stretch")
 
     st.markdown("#### Limitations")
@@ -569,6 +569,13 @@ with tab_method:
                 "- Costs enter only as a budget limit in the optimiser.\n"
                 "- Carbon, transport and farmland use cited values. **Air-temperature and nutrient results still use "
                 "illustrative coefficients** until their modules are built.")
+    with st.expander("Farmland weights (farmland_weights.csv)"):
+        import farmland as _farmland
+        st.dataframe(pd.DataFrame([{"Parameter": k, "Low": v["low"], "Central": v["central"], "High": v["high"],
+                                    "Unit": v["unit"], "Applies to": v["applies_to"], "Source": v["source"],
+                                    "Note": v["note"]} for k, v in _farmland.load_weights().items()]),
+                     hide_index=True, width="stretch")
+        st.caption(_farmland.MB_NOTE + ". The weights are the model's own and await agreement with the project team.")
     with st.expander("Transport parameters (transport_params.csv)"):
         import transport as _transport
         st.dataframe(pd.DataFrame([{"Parameter": k, "Low": v["low"], "Central": v["central"], "High": v["high"],

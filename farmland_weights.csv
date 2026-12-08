@@ -1,0 +1,8 @@
+key,low,central,high,unit,applies_to,source,note
+w_high,1.0,1.0,1.0,weight per ha,Arable block land on High soils (USDA loams and medium clays),"Model choice, pending agreement with the project team",Reference weight: a hectare of the best arable land counts in full
+w_medium,0.6,0.7,0.8,weight per ha,Arable block land on Medium soils (sandy loams),"Model choice, pending agreement with the project team",Judgement
+w_lower,0.3,0.4,0.5,weight per ha,"Arable block land on Lower soils (sands, very heavy clays, organic soils)","Model choice, pending agreement with the project team",Judgement
+w_arable_nodata,0.7,0.7,0.7,weight per ha,Arable block land where the soil indicator has no value,Model choice,Treated as Medium
+w_arable_unclassified,1.0,1.0,1.0,weight per ha,Arable block land where no quality layer exists (Stockholm),Model choice,Unweighted until a quality layer is loaded
+w_pasture,0.2,0.3,0.5,weight per ha,Pasture blocks (Bete),"Model choice, pending agreement with the project team",Court practice applies Miljöbalken 3 kap. 4 § to pasture as well as arable land; lower weight because pasture is less productive
+w_wetland_reversible,0.0,0.0,0.0,weight per ha,Arable or pasture land restored to wetland,Plan step 6,Reported separately as reversible; not counted in the weighted loss

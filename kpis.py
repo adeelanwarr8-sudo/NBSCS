@@ -1,8 +1,8 @@
 """Results (KPIs) and map layers.
 
 Carbon results come from carbon.py (cited parameters in carbon_params.csv), avoided transport emissions
-from transport.py (transport_params.csv, calibrated by fit_vkt.py) and farmland results from the field
-blocks and soil indicator. The cooling-air and nutrient coefficients here are still ILLUSTRATIVE
+from transport.py (transport_params.csv, calibrated by fit_vkt.py) and farmland results from farmland.py
+(field blocks, soil indicator, farmland_weights.csv). The cooling-air and nutrient coefficients here are still ILLUSTRATIVE
 placeholders until InVEST and the trained surrogate replace them (design document, Sections 7 and 9).
 """
 
@@ -11,14 +11,13 @@ from dataclasses import dataclass
 import numpy as np
 
 import carbon
+import farmland
 import transport
 from grid import ARABLE, CANOPY, DENSE, FOREST, GRASS, GREEN, IND, LOW, WATER, WET, Grid
 from scenarios import RESIDENTS_PER_CELL, Levers, Scenario
 
 # Training range of the surrogate (Section 9.2). Outside it, the app warns.
 TRAINING_RANGE = {"canopy": 30, "wetland_ha": 120, "roofs": 50}
-
-QUALITY_WEIGHT = {1: 1.0, 2: 0.7, 3: 0.4}
 
 
 @dataclass
@@ -50,7 +49,7 @@ def _band(v: float, lo: float, hi: float) -> tuple[float, float]:
 
 def compute_kpis(grid: Grid, sc: Scenario, lv: Levers, acc: Accounting, ranges: bool = True) -> list[Kpi]:
     """ranges=False skips the carbon Monte Carlo (used by the optimiser, which only needs central values)."""
-    n_can, n_wet, n_edge, n_inf = sc.n_canopy, sc.n_wetland, sc.n_edge, sc.n_infill
+    n_can, n_wet = sc.n_canopy, sc.n_wetland
 
     # Carbon (Section 6): carbon.py with cited parameters; ranges from a Monte Carlo over all parameters.
     cr = carbon.evaluate(grid, sc.cls, acc.period_years, acc.gwp)
@@ -89,35 +88,10 @@ def compute_kpis(grid: Grid, sc: Scenario, lv: Levers, acc: Accounting, ranges: 
     n_exp = -n_wet * 35.0
     p_exp = phosphorus_export(sc)
 
-    # Farmland (Section 8.2).
-    base_on_edge = grid.cls[sc.edge_mask]
-    wet_new = (sc.cls == WET) & (grid.cls != WET)
-    if grid.farm is not None and grid.fq_weight is not None:
-        # Field blocks and the soil-based quality indicator: arable hectares weigh High 1.0, Medium 0.7,
-        # Lower 0.4 (cells without soil data 0.7); pasture 0.3.
-        e = sc.edge_mask
-        ar, pa = grid.farm_arable[e], grid.farm_pasture[e]
-        w = np.nan_to_num(grid.fq_weight[e], nan=0.7)
-        q_loss = float((ar * w).sum() + 0.3 * pa.sum())
-        hi, me, lo = (float((ar * grid.fq_shares[k][e]).sum()) for k in (1, 2, 3))
-        ar_w = grid.farm_arable[wet_new].sum()
-        q_note = (f"Arable land built on: {ar.sum():.0f} ha (High {hi:.0f}, Medium {me:.0f}, Lower {lo:.0f}); "
-                  f"pasture {pa.sum():.0f} ha. Wetlands take a further {ar_w:.0f} ha arable. "
-                  "Soil-based quality indicator (SLU), not the official classification")
-    elif grid.farm is not None and grid.quality is None:
-        # Field blocks loaded, quality classes not yet: arable hectares weigh 1.0, pasture 0.3.
-        ar, pa = grid.farm_arable[sc.edge_mask].sum(), grid.farm_pasture[sc.edge_mask].sum()
-        q_loss = float(ar + 0.3 * pa)
-        ar_w, pa_w = grid.farm_arable[wet_new].sum(), grid.farm_pasture[wet_new].sum()
-        q_note = (f"Field blocks: {ar:.0f} ha arable and {pa:.0f} ha pasture built on; wetlands take a further "
-                  f"{ar_w:.0f} ha arable and {pa_w:.0f} ha pasture. Quality classes pending")
-    elif grid.quality is None:  # quality classes not yet loaded: every arable hectare weighs 1.0
-        q_loss = float(sum(1.0 if b == ARABLE else 0.3 for b in base_on_edge))
-        q_note = "Unweighted: quality classes pending"
-    else:
-        q = grid.quality[sc.edge_mask]
-        q_loss = float(sum(QUALITY_WEIGHT[int(k)] if b == ARABLE else 0.3 for k, b in zip(q, base_on_edge)))
-        q_note = "Class 1 = 1.0, 2 = 0.7, 3 = 0.4"
+    # Farmland (Section 8.2): farmland.py, weights in farmland_weights.csv.
+    fr = farmland.evaluate(grid, sc.cls, sc.edge_mask)
+    q_loss = fr.weighted_ha
+    q_note, take_note = farmland.notes(fr)
 
     def k(key, title, v, lo, hi, unit, module, method, lower, dec=0, note=""):
         a, b = _band(v, lo, hi)
@@ -135,9 +109,11 @@ def compute_kpis(grid: Grid, sc: Scenario, lv: Levers, acc: Accounting, ranges: 
           note=hot_note),
         k("nexp", "N export to receiving waters", n_exp, 0.5, 1.5, "kg N per year", "NDR", "Emulated", True,
           note=f"P: {fmt(p_exp)} kg per year"),
-        k("qloss", "Arable land lost, quality-weighted", q_loss, 1.0, 1.0, f"weighted ha ({n_edge} ha actual)",
-          "Farmland", "Exact", True, 1, note=q_note),
-        k("take", "Greenfield land take", float(n_edge), 1.0, 1.0, "ha built on non-built land", "Farmland", "Exact", True),
+        Kpi("qloss", "Arable land lost, quality-weighted", q_loss, fr.weighted_low, fr.weighted_high,
+            f"weighted ha ({fr.arable_ha + fr.pasture_ha:.0f} ha farmland built on)", "Farmland", "Exact", True, 1,
+            q_note),
+        Kpi("take", "Greenfield land take", fr.take_ha, fr.take_ha, fr.take_ha, "ha built on non-built land",
+            "Farmland", "Exact", True, 0, take_note),
     ]
 
 
@@ -274,19 +250,3 @@ def heat_layer(grid: Grid, cls: np.ndarray, roofs: int) -> np.ndarray:
 
 def retention_layer(cls: np.ndarray) -> np.ndarray:
     return np.array([RETENTION.get(int(c), np.nan) for c in cls.ravel()], dtype=float).reshape(cls.shape)
-
-
-def farmland_layer(grid: Grid, cls: np.ndarray) -> np.ndarray:
-    """Quality class per cell (1-3; 0 = not farmland). Without quality data every farmland cell is class 2."""
-    quality = grid.quality if grid.quality is not None else np.full(cls.shape, 2)
-    if grid.real and grid.farm is not None:
-        # Arable and pasture blocks still farmed in the scenario; blocks without soil data show as class 2.
-        farmed = np.isin(farm_block_layer(grid, cls), (1, 2))
-        return np.where(farmed, np.where(quality > 0, quality, 2), 0)
-    return np.where(np.isin(cls, (ARABLE, GRASS)), quality, 0)
-
-
-def farm_block_layer(grid: Grid, cls: np.ndarray) -> np.ndarray:
-    """Field-block group per cell (FARM_BLOCKS); farmland built on or turned to wetland drops out."""
-    lost = (cls != grid.cls) & np.isin(cls, (DENSE, LOW, WET))
-    return np.where(lost, 0, grid.farm)
