@@ -1,0 +1,17 @@
+{
+  "t_ref_c": 27.0,
+  "uhi_max_c": 3.0,
+  "et0_mm_day": 4.0,
+  "green_area_cooling_distance_m": 450,
+  "t_air_average_radius_m": 500,
+  "cc_weight_shade": 0.1,
+  "cc_weight_albedo": 0.1,
+  "cc_weight_eti": 0.8,
+  "_notes": {
+    "t_ref_c": "Rural air temperature on a hot clear summer afternoon in Sk\u00e5ne; judgement until set from SMHI station data",
+    "uhi_max_c": "Largest town-rural air temperature difference on such a day; judgement (range 2-4) until calibrated",
+    "et0_mm_day": "Constant; with a constant ET0 the evapotranspiration index equals Kc, so the value does not affect results",
+    "distances": "InVEST user-guide defaults",
+    "weights": "Calibrated by calibrate_cooling.py (Kristianstad core, 20 runs): shade 0.1, albedo 0.1, ETI 0.8 gave the highest Spearman rank correlation with Landsat summer LST (0.73; InVEST defaults 0.6/0.2/0.2 gave 0.00). See cooling_calibration.json"
+  }
+}

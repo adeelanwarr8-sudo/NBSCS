@@ -1,0 +1,20 @@
+[
+  {
+    "place": "kristianstad",
+    "cells": 183231,
+    "cv": "GroupKFold, 5 folds, 2 km spatial blocks",
+    "r2": 0.938,
+    "mae_c": 0.95,
+    "class_average_r2": 0.829,
+    "class_average_mae_c": 1.63
+  },
+  {
+    "place": "stockholm",
+    "cells": 21663,
+    "cv": "GroupKFold, 5 folds, 2 km spatial blocks",
+    "r2": 0.908,
+    "mae_c": 0.82,
+    "class_average_r2": 0.697,
+    "class_average_mae_c": 1.5
+  }
+]

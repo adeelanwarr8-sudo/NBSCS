@@ -46,6 +46,9 @@ All files sit in one flat folder.
 | `farmland_weights.csv` | Weights per quality level and for pasture, with low and high values; the model's own, awaiting agreement with the project team |
 | `test_farmland.py` | Unit tests for the farmland module |
 | `test_transport.py` | Unit tests for the transport module, including that the fit reproduces both municipal averages |
+| `invest_runs.py`, `calibrate_cooling.py`, `train_lst_model.py`, `gee_ndr_inputs.js` | Phase C pipeline (not used by the app): InVEST Urban Cooling and NDR runs, cooling calibration against Landsat, the surface-temperature model and the Earth Engine export of NDR inputs (see `PIPELINE.md`) |
+| `biophysical_cooling.csv`, `biophysical_ndr.csv`, `cooling_settings.json` | InVEST inputs per NMD class and run settings, with sources |
+| `cooling_calibration.json`, `lst_model_metrics.json` | Calibration and model scores |
 | `benchmark_invest_carbon.py` | Compares the carbon stock with the InVEST Carbon model; run where InVEST is installed (see `PIPELINE.md`) |
 | `optimiser.py` | Placeholder search with Pareto front and weighted scoring (§9.5) |
 | `ui.py` | Styling, results cards, legend and the Plotly map |

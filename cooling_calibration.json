@@ -1,0 +1,258 @@
+{
+  "target": "Spearman rank correlation of InVEST air temperature with Landsat summer LST, 100 m cells",
+  "study_area": "aoi_kristianstad_core.geojson",
+  "runs": [
+    {
+      "weights": {
+        "shade": 0.6,
+        "albedo": 0.2,
+        "eti": 0.2
+      },
+      "green_area_cooling_distance_m": 100,
+      "spearman_t_air_vs_lst": 0.122,
+      "spearman_t_air_vs_lst_built_cells": 0.501,
+      "spearman_hm_vs_lst": -0.215,
+      "cells": 18033
+    },
+    {
+      "weights": {
+        "shade": 0.6,
+        "albedo": 0.2,
+        "eti": 0.2
+      },
+      "green_area_cooling_distance_m": 450,
+      "spearman_t_air_vs_lst": 0.002,
+      "spearman_t_air_vs_lst_built_cells": 0.309,
+      "spearman_hm_vs_lst": -0.14,
+      "cells": 18033
+    },
+    {
+      "weights": {
+        "shade": 0.4,
+        "albedo": 0.2,
+        "eti": 0.4
+      },
+      "green_area_cooling_distance_m": 100,
+      "spearman_t_air_vs_lst": 0.459,
+      "spearman_t_air_vs_lst_built_cells": 0.587,
+      "spearman_hm_vs_lst": -0.471,
+      "cells": 18033
+    },
+    {
+      "weights": {
+        "shade": 0.4,
+        "albedo": 0.2,
+        "eti": 0.4
+      },
+      "green_area_cooling_distance_m": 450,
+      "spearman_t_air_vs_lst": 0.431,
+      "spearman_t_air_vs_lst_built_cells": 0.585,
+      "spearman_hm_vs_lst": -0.469,
+      "cells": 18033
+    },
+    {
+      "weights": {
+        "shade": 0.33,
+        "albedo": 0.33,
+        "eti": 0.34
+      },
+      "green_area_cooling_distance_m": 100,
+      "spearman_t_air_vs_lst": 0.365,
+      "spearman_t_air_vs_lst_built_cells": 0.585,
+      "spearman_hm_vs_lst": -0.401,
+      "cells": 18033
+    },
+    {
+      "weights": {
+        "shade": 0.33,
+        "albedo": 0.33,
+        "eti": 0.34
+      },
+      "green_area_cooling_distance_m": 450,
+      "spearman_t_air_vs_lst": 0.332,
+      "spearman_t_air_vs_lst_built_cells": 0.598,
+      "spearman_hm_vs_lst": -0.393,
+      "cells": 18033
+    },
+    {
+      "weights": {
+        "shade": 0.2,
+        "albedo": 0.2,
+        "eti": 0.6
+      },
+      "green_area_cooling_distance_m": 100,
+      "spearman_t_air_vs_lst": 0.675,
+      "spearman_t_air_vs_lst_built_cells": 0.582,
+      "spearman_hm_vs_lst": -0.714,
+      "cells": 18033
+    },
+    {
+      "weights": {
+        "shade": 0.2,
+        "albedo": 0.2,
+        "eti": 0.6
+      },
+      "green_area_cooling_distance_m": 450,
+      "spearman_t_air_vs_lst": 0.675,
+      "spearman_t_air_vs_lst_built_cells": 0.62,
+      "spearman_hm_vs_lst": -0.717,
+      "cells": 18033
+    },
+    {
+      "weights": {
+        "shade": 0.5,
+        "albedo": 0.0,
+        "eti": 0.5
+      },
+      "green_area_cooling_distance_m": 100,
+      "spearman_t_air_vs_lst": 0.539,
+      "spearman_t_air_vs_lst_built_cells": 0.589,
+      "spearman_hm_vs_lst": -0.637,
+      "cells": 18033
+    },
+    {
+      "weights": {
+        "shade": 0.5,
+        "albedo": 0.0,
+        "eti": 0.5
+      },
+      "green_area_cooling_distance_m": 450,
+      "spearman_t_air_vs_lst": 0.515,
+      "spearman_t_air_vs_lst_built_cells": 0.568,
+      "spearman_hm_vs_lst": -0.635,
+      "cells": 18033
+    },
+    {
+      "weights": {
+        "shade": 0.8,
+        "albedo": 0.1,
+        "eti": 0.1
+      },
+      "green_area_cooling_distance_m": 100,
+      "spearman_t_air_vs_lst": -0.102,
+      "spearman_t_air_vs_lst_built_cells": 0.175,
+      "spearman_hm_vs_lst": 0.009,
+      "cells": 18033
+    },
+    {
+      "weights": {
+        "shade": 0.8,
+        "albedo": 0.1,
+        "eti": 0.1
+      },
+      "green_area_cooling_distance_m": 450,
+      "spearman_t_air_vs_lst": -0.157,
+      "spearman_t_air_vs_lst_built_cells": 0.096,
+      "spearman_hm_vs_lst": 0.104,
+      "cells": 18033
+    },
+    {
+      "weights": {
+        "shade": 0.1,
+        "albedo": 0.1,
+        "eti": 0.8
+      },
+      "green_area_cooling_distance_m": 100,
+      "spearman_t_air_vs_lst": 0.717,
+      "spearman_t_air_vs_lst_built_cells": 0.578,
+      "spearman_hm_vs_lst": -0.764,
+      "cells": 18033
+    },
+    {
+      "weights": {
+        "shade": 0.1,
+        "albedo": 0.1,
+        "eti": 0.8
+      },
+      "green_area_cooling_distance_m": 450,
+      "spearman_t_air_vs_lst": 0.729,
+      "spearman_t_air_vs_lst_built_cells": 0.615,
+      "spearman_hm_vs_lst": -0.761,
+      "cells": 18033
+    },
+    {
+      "weights": {
+        "shade": 0.2,
+        "albedo": 0.0,
+        "eti": 0.8
+      },
+      "green_area_cooling_distance_m": 100,
+      "spearman_t_air_vs_lst": 0.714,
+      "spearman_t_air_vs_lst_built_cells": 0.582,
+      "spearman_hm_vs_lst": -0.759,
+      "cells": 18033
+    },
+    {
+      "weights": {
+        "shade": 0.2,
+        "albedo": 0.0,
+        "eti": 0.8
+      },
+      "green_area_cooling_distance_m": 450,
+      "spearman_t_air_vs_lst": 0.72,
+      "spearman_t_air_vs_lst_built_cells": 0.619,
+      "spearman_hm_vs_lst": -0.761,
+      "cells": 18033
+    },
+    {
+      "weights": {
+        "shade": 0.0,
+        "albedo": 0.2,
+        "eti": 0.8
+      },
+      "green_area_cooling_distance_m": 100,
+      "spearman_t_air_vs_lst": 0.694,
+      "spearman_t_air_vs_lst_built_cells": 0.572,
+      "spearman_hm_vs_lst": -0.701,
+      "cells": 18033
+    },
+    {
+      "weights": {
+        "shade": 0.0,
+        "albedo": 0.2,
+        "eti": 0.8
+      },
+      "green_area_cooling_distance_m": 450,
+      "spearman_t_air_vs_lst": 0.707,
+      "spearman_t_air_vs_lst_built_cells": 0.606,
+      "spearman_hm_vs_lst": -0.695,
+      "cells": 18033
+    },
+    {
+      "weights": {
+        "shade": 0.3,
+        "albedo": 0.1,
+        "eti": 0.6
+      },
+      "green_area_cooling_distance_m": 100,
+      "spearman_t_air_vs_lst": 0.649,
+      "spearman_t_air_vs_lst_built_cells": 0.585,
+      "spearman_hm_vs_lst": -0.702,
+      "cells": 18033
+    },
+    {
+      "weights": {
+        "shade": 0.3,
+        "albedo": 0.1,
+        "eti": 0.6
+      },
+      "green_area_cooling_distance_m": 450,
+      "spearman_t_air_vs_lst": 0.643,
+      "spearman_t_air_vs_lst_built_cells": 0.617,
+      "spearman_hm_vs_lst": -0.708,
+      "cells": 18033
+    }
+  ],
+  "best": {
+    "weights": {
+      "shade": 0.1,
+      "albedo": 0.1,
+      "eti": 0.8
+    },
+    "green_area_cooling_distance_m": 450,
+    "spearman_t_air_vs_lst": 0.729,
+    "spearman_t_air_vs_lst_built_cells": 0.615,
+    "spearman_hm_vs_lst": -0.761,
+    "cells": 18033
+  }
+}

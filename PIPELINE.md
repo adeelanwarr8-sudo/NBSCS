@@ -97,6 +97,75 @@ Runs two scenarios (default levers, and all growth at the edge). The cells built
 
 The small differences come from rasterising the blocks at 10 m.
 
+## Phase C, step 7: InVEST runs and calibration
+
+### Install InVEST
+
+InVEST needs GDAL, so install it from conda-forge in its own environment (pip cannot build it):
+
+```
+micromamba create -p ./invest-env -c conda-forge python=3.12 natcap.invest pyproj pyarrow scikit-learn
+export PROJ_DATA=./invest-env/share/proj
+```
+
+Tested with natcap.invest 3.21.0. Run `invest_runs.py` and `calibrate_cooling.py` with this environment's Python.
+
+### Urban Cooling
+
+```
+python invest_runs.py cooling --nmd K_NMD2023bas_v2_1.tif \
+    --canopy K_NMD2023_Objekt_tackning_hojdintervall_5_till_45_v1_0.tif \
+    --aoi aoi_kristianstad_core.geojson --out runs/kristianstad_cooling
+```
+
+- Land cover: NMD2023 base layer at 10 m, clipped to the study area plus 1 km.
+- Shade per class: measured from the NMD object layer 5–45 m inside the clipped area (cover classes read as their midpoints; buildings 0). Examples, Kristianstad: spruce forest 0.80, pine 0.64, broadleaf 0.48, clear-cut 0.29, roads 0.13, paved ground 0.05, arable 0.002.
+- Kc, albedo and green-area flags: `biophysical_cooling.csv` (FAO-56 and Oke 1987; sources in the file).
+- Settings: `cooling_settings.json`. ET0 is one constant, so the evapotranspiration index equals Kc. `t_ref_c` (27 °C) and `uhi_max_c` (3 °C) are judgement until set from SMHI data; they set the temperature level and spread, not the pattern.
+- Runtime: about 20 s for the Kristianstad core.
+
+### Calibrate Urban Cooling against Landsat
+
+```
+python calibrate_cooling.py --nmd ... --canopy ... --grid grid_kristianstad.parquet \
+    --aoi aoi_kristianstad_core.geojson --work runs/calib
+```
+
+Runs Urban Cooling for 10 weight sets × 2 cooling distances, averages the air temperature to the 100 m grid and scores it by Spearman rank correlation with the Landsat summer surface temperature. Result, Kristianstad core (18,033 cells), in `cooling_calibration.json`:
+
+| Weights (shade, albedo, ETI) | Cooling distance | Spearman ρ, all cells | Built-up cells |
+|---|---|---|---|
+| 0.6, 0.2, 0.2 (InVEST default) | 450 m | 0.00 | 0.31 |
+| 0.2, 0.2, 0.6 | 450 m | 0.68 | 0.62 |
+| **0.1, 0.1, 0.8 (chosen)** | **450 m** | **0.73** | **0.62** |
+
+The chosen weights are written to `cooling_settings.json`. Caveat: Landsat measures the surface near 10:00, when evaporation dominates; the model predicts air temperature in the afternoon. A check against SMHI air-temperature stations remains to be done.
+
+### Land surface temperature model
+
+```
+python train_lst_model.py grid_kristianstad.parquet grid_stockholm.parquet
+```
+
+Gradient boosting on 100 m land-cover features (own cell, 300 m and 700 m neighbourhoods, distance to water and built-up land), scored by 5-fold cross-validation over 2 km spatial blocks. Writes `lst_model_<place>.joblib` (not uploaded; rerun to recreate) and `lst_model_metrics.json`:
+
+| Place | Cells | R² | Mean error | Class averages (current app): R², mean error |
+|---|---|---|---|---|
+| Kristianstad | 183,231 | 0.94 | 0.95 °C | 0.83, 1.63 °C |
+| Stockholm | 21,663 | 0.91 | 0.82 °C | 0.70, 1.50 °C |
+
+### Nutrient Delivery Ratio
+
+Inputs: run `gee_ndr_inputs.js` in the Earth Engine Code Editor (Copernicus 30 m DEM, ERA5-Land mean annual precipitation 2015–2024 as the runoff proxy, HydroBASINS level 12 watersheds), or use SMHI SVAR sub-catchments instead of HydroBASINS. Then:
+
+```
+python invest_runs.py ndr --nmd K_NMD2023bas_v2_1.tif --aoi aoi_kristianstad_core.geojson \
+    --dem K_DEM_GLO30.tif --runoff K_PRECIP_ERA5L_2015_2024.tif --watersheds K_BASINS_HYBAS12.geojson \
+    --out runs/kristianstad_ndr
+```
+
+Loads and retention are in `biophysical_ndr.csv`, all as measured leaching ("measured-runoff"): arable 30 kg N and 0.48 kg P per ha (SLU normal leaching), forest, mire and open land from the HaV/SMED typical concentrations × about 280 mm runoff, urban stormwater illustrative. The run has been tested end to end on a synthetic DEM; the real run waits for the exports.
+
 ## Benchmark the carbon module against InVEST
 
 ```bash
