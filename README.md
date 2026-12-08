@@ -1,37 +1,92 @@
-# NBS-CarbonSim: data pipeline
+# NBS-CarbonSim: user interface (v0.1)
 
-Offline scripts that prepare the files the app reads. They need heavier libraries than the app, so they live in their own folder.
+Streamlit interface for NBS-CarbonSim, a spatial decision-support prototype for comparing land-use and nature-based solution (NBS) scenarios. This version implements the full interface from Section 10 of the technical design document, on real NMD-based grids for Stockholm and Kristianstad.
 
-## Build the 100 m grid from NMD
+> **Status:** the interface is complete and working. **Both Stockholm and Kristianstad run on real 100 m grids** built from NMD2023 v2.1 land cover and tree canopy, drawn on a real basemap. The results numbers are still **illustrative placeholders**, not model output.
+
+## Run it
 
 ```bash
 pip install -r requirements.txt
-python build_grid.py NMD_base.tif cover_5_45.tif height_5_45.tif cover_0_5_5.tif \
-    aoi_kristianstad_municipality.geojson grid_kristianstad.parquet --centre 14.15667 56.02944
+streamlit run app.py
 ```
 
-Inputs: NMD2023 v2.1 base layer and the three NMD2023 object height/cover rasters (cover 5–45 m, height 5–45 m, cover 0.5–5 m), clipped to the municipality, 10 m, SWEREF 99 TM. Clips without a coordinate-system tag are read as SWEREF 99 TM.
-
-Output: one row per 100 m cell inside the municipality (cells at least half covered by valid NMD pixels). Copy the Parquet file into the app folder.
-
-The crosswalk from NMD codes to the app's classes, and the cell-type rules, are at the top of `build_grid.py`. Unmapped NMD codes are reported as a warning.
-
-## Add the SGU soil type
+The app applies its own green theme if no Streamlit theme is configured. To use `config.toml` instead (recommended for deployment, including Streamlit Community Cloud):
 
 ```bash
-python add_soil.py grid_kristianstad.parquet K_GRUNDLAGER.gpkg --surface K_YTLAGER.gpkg
+mkdir -p .streamlit && cp config.toml .streamlit/config.toml
 ```
 
-Inputs: SGU Jordarter 1:25 000–1:100 000, layers GRUNDLAGER (main soil) and, optionally, YTLAGER (thin surface layer), clipped to the municipality. The polygons are rasterised at 10 m on the grid's own cell edges and counted per 100 m cell.
+Tested with Python 3.13, Streamlit 1.68, Plotly 7.2, NumPy 2.5 and pandas 3.0.
 
-Output: the same Parquet file with soil columns added: the share (%) of each soil group (`soil_peat`, `soil_gyttja`, `soil_clay`, `soil_alluvium`, `soil_sand`, `soil_till`, `soil_rock`, `soil_fill`, `soil_water`, `soil_other`, `soil_unmapped`), thin surface peat (`peat_thin`), the main group (`soil_main`), `organic` (peat + gyttja ≥ 50%) and the SGU survey method covering most of the cell (`soil_maptype`, karttyp 2–5). The grouping rules in `group_of()` were checked against every soil name in SGU's product description (version 2.1); names that match no rule are reported.
+## Files
 
-## Add the farmland field blocks
+All files sit in one flat folder.
 
-```bash
-python add_farmland.py grid_kristianstad.parquet K_Jordbruksblock.gpkg
-```
+| File | Purpose |
+| --- | --- |
+| `app.py` | The interface: sidebar controls, header with export, and the four tabs |
+| `aoi.py` | Study areas: the two presets and the rules for custom areas |
+| `aoi_stockholm_municipality.geojson` | Stockholm preset: the whole municipality (detailed boundary from *Kommungränser Sverige*, 217 km² including water) |
+| `aoi_kristianstad_municipality.geojson` | Kristianstad municipality boundary (detailed, Kommungränser Sverige; 1,832 km² including sea), used to check custom areas |
+| `aoi_kristianstad_core.geojson` | Kristianstad preset (core): SCB urban area + 2 km buffer, united with the Helge å Ramsar site, clipped to the municipality; 180 km² |
+| `grid_kristianstad.parquet` | Real 100 m grid for all of Kristianstad municipality (183,231 cells, of which 58,286 water, mostly sea), built from NMD2023 v2.1 by `build_grid.py`, with SGU soil type and field blocks added by `add_soil.py` and `add_farmland.py` |
+| `grid_stockholm.parquet` | Real 100 m grid for Stockholm municipality (21,663 cells), built the same way, with SGU soil type |
+| `make_kristianstad_core.py` | Rebuilds the core from the SCB urban-area and Naturvårdsverket Ramsar files (not stored in the repository) |
+| `grid.py` | Synthetic 100 m analysis grid for the Kristianstad preset; class codes and colours (design doc §5) |
+| `scenarios.py` | Rule-based scenario generator: infill, edge growth with fixed housing demand, canopy, wetlands (§5.3) |
+| `kpis.py` | The eight results, out-of-range check and map layers. **Coefficients are placeholders** (§6–8) |
+| `optimiser.py` | Placeholder search with Pareto front and weighted scoring (§9.5) |
+| `ui.py` | Styling, results cards, legend and the Plotly map |
+| `config.toml` | Streamlit theme; copy to `.streamlit/` for deployment |
+| `requirements.txt` | Python dependencies of the app (Streamlit Cloud installs these) |
+| `build_grid.py`, `add_soil.py`, `add_farmland.py` | Offline data pipeline that builds the grids; run on your own computer, not by the app. See `PIPELINE.md` |
+| `requirements-pipeline.txt` | Extra dependencies for the pipeline (rasterio, scipy) |
+| `PIPELINE.md` | How to rebuild the grids from NMD, SGU and Jordbruksverket data |
 
-Input: Jordbruksverket field blocks (jordbruksblock), clipped to the municipality. Output: the share (%) of each cell in arable blocks (`farm_arable`: Åker and both Åkermark types), pasture (`farm_pasture`: Bete), wetland blocks (`farm_wetland`) and other block land (`farm_other`), and the main group (`farm_main`, where blocks cover at least half the cell).
+## Study areas
 
-Data: NMD2023 v2.1 and NMD2023 object height/cover v1.0, Naturvårdsverket, CC0. Jordarter 1:25 000–1:100 000, SGU, CC0. Jordbruksblock 2025, Jordbruksverket.
+| Option | Area | Cells (100 m) |
+| --- | --- | --- |
+| Stockholm (whole municipality) | 217 km² | about 21,700 |
+| Kristianstad (core area) | 180 km² | about 18,000 |
+| Custom area | 1–50 km² on the public demo, up to 250 km² on a server | up to 5,000 or 25,000 |
+
+Custom areas (GeoJSON, GeoPackage or zipped shapefile) must lie within Stockholm or Kristianstad municipality. Parts outside are clipped off and reported; areas entirely outside are refused. The longest side may be at most 25 km. Both municipal boundaries are the detailed versions, so no edge tolerance is applied. Set the environment variable `NBS_DEPLOYMENT=server` to use the 250 km² limit.
+
+Municipal boundaries: Kommungränser Sverige. Urban-area boundary: SCB. Ramsar site: Naturvårdsverket. Basemap: © OpenStreetMap contributors; satellite imagery: Esri World Imagery.
+
+## What works
+
+- **Map and impacts:** the real grid on an OpenStreetMap or satellite basemap with an opacity control; five map layers (land cover, soil type, heat mitigation, nutrient retention, farmland from field blocks), a swipe slider between baseline and scenario, changed-cell outlines and cell hover details.
+- **Eight results cards:** net carbon flux, change in carbon stock, avoided transport emissions, hot-day air temperature, residents in the hottest 10% of cells, N and P export, quality-weighted arable land lost and greenfield land take. Each card shows a range and is tagged Exact or Emulated.
+- **Warnings:** unhoused residents when infill and edge restriction cannot meet the housing target; out-of-range alert when levers exceed the surrogate's training range.
+- **Accounting settings:** period, GWP set and electric-car share change the results.
+- **Scenarios:** save up to four. Compare shows them as cards with their lever settings, an indicator table with coloured values and bars, and plain-language trade-off notes.
+- **Optimise:** three cards as in the mockup. Set a land budget and objective weights, run the search, then click any green dot on the trade-off chart to inspect that placement. The best weighted option is preselected. "Load as scenario" sets the sidebar levers; "Add to compare" saves it as a scenario.
+- **Export:** scenario settings (JSON) and results (CSV). GeoPackage and PDF exports are shown but disabled until real data is connected.
+- **Method:** data sources, how each result is calculated, surrogate performance placeholders and limitations.
+
+## What is still placeholder
+
+| Item | Replaced by |
+| --- | --- |
+| Synthetic grid in `grid.py` | Pipeline grid from NMD, SGU, Jordbruksverket and SCB data (§4–5) |
+| Coefficients in `kpis.py` | Carbon module with cited parameter tables, transport VKT model, farmland weights (§6, §8) |
+| Cooling and nutrient results | Surrogate trained on InVEST Urban Cooling and NDR runs (§7, §9) |
+| `optimiser.py` random search | NSGA-II (`pymoo`) on the surrogate (§9.5) |
+| Missing grid layers | Farmland quality classes, population, stations and land surface temperature (plan step 2) |
+| Values marked [TBD] or [CONFIRM] | Validation results and licence checks (§11, §14) |
+
+Every placeholder is isolated in one module, so each can be swapped without touching `app.py`.
+
+## Real grids (Stockholm and Kristianstad)
+
+`grid_stockholm.parquet` and `grid_kristianstad.parquet` each cover a whole municipality, so the presets and any custom area inside a municipality are cut from them. Each 100 m cell holds:
+
+- the share of each NMD class group (building, paved, forest, arable, open vegetation, wetland, water, bare);
+- a cell type for the map and levers: dense or low-density built-up (by building and sealed-surface share), industrial/paved, tree canopy or urban green (forest or open vegetation within 200 m of built-up cells), forest, arable, grassland, wetland, water;
+- tree-canopy cover, tree height and shrub cover from the NMD object height/cover layer;
+- distances to built-up cells, to water or wetland, and to the town centre.
+
+The infill lever sets the share of new housing built by densifying low-density blocks, nearest the centre first; the rest goes to the edge. Until further data arrives: the city or town centre stands in for stations (infill applies within 1.2 km in Kristianstad and 6 km in Stockholm), and arable-land quality is unweighted. Both grids also hold Jordbruksverket's 2025 field blocks (share of arable, pasture, wetland and other block land per cell, and the main group), used for the farmland result and map layer, and the SGU soil type (share of peat, gyttja, clay and silt, alluvium, sand and gravel, till, bedrock, fill, water and other soils per cell, the main soil group, an organic-soil flag and the SGU survey method); new wetlands are placed on wet soils first. Rebuild a grid with `build_grid.py`, then `add_soil.py` and `add_farmland.py` (see `PIPELINE.md`).

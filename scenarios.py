@@ -8,7 +8,7 @@ from dataclasses import asdict, dataclass
 
 import numpy as np
 
-from grid import ARABLE, CANOPY, DENSE, GRASS, GREEN, IND, LOW, WET, Grid
+from grid import ARABLE, CANOPY, DENSE, GRASS, GREEN, IND, LOW, WET, WET_SUITABLE_SOILS, Grid
 
 RESIDENTS_PER_CELL = 120  # new residents housed per converted cell (illustrative)
 EDGE_CAPACITY_CELLS = 70  # edge cells available when growth is unrestricted
@@ -86,10 +86,15 @@ def apply_levers(grid: Grid, lv: Levers) -> Scenario:
     n_canopy = _take(cls, cand, round(cand.size * lv.canopy / 100), CANOPY).size
 
     # 4. Wetland restoration on floodplain farmland, closest to the river first.
+    #    With the soil map loaded, wet soils (peat, gyttja, clay and silt, alluvium) come before dry ones.
     flat = cls.reshape(-1)
     dr = grid.d_river.reshape(-1)
     cand = np.where(np.isin(flat_base, (ARABLE, GRASS)) & (flat == flat_base) & (dr <= (10 if grid.real else 7)))[0]
-    cand = cand[np.lexsort((noise[cand], dr[cand]))]
+    if grid.soil is not None:
+        dry = ~np.isin(grid.soil.reshape(-1)[cand], WET_SUITABLE_SOILS)
+        cand = cand[np.lexsort((noise[cand], dr[cand], dry))]
+    else:
+        cand = cand[np.lexsort((noise[cand], dr[cand]))]
     n_wetland = _take(cls, cand, int(lv.wetland_ha), WET).size
 
     edge_mask = np.zeros(base.size, dtype=bool)
