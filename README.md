@@ -32,6 +32,7 @@ All files sit in one flat folder.
 | `aoi_kristianstad_core.geojson` | Kristianstad preset (core): SCB urban area + 2 km buffer, united with the Helge å Ramsar site, clipped to the municipality; 180 km² |
 | `grid_kristianstad.parquet` | Real 100 m grid for all of Kristianstad municipality (183,231 cells, of which 58,286 water, mostly sea), built from NMD2023 v2.1 by `build_grid.py`, with SGU soil type and field blocks added by `add_soil.py` and `add_farmland.py` |
 | `grid_stockholm.parquet` | Real 100 m grid for Stockholm municipality (21,663 cells), built the same way, with SGU soil type |
+| `stations_kristianstad.geojson`, `stations_stockholm.geojson` | Cleaned public-transport stations for the map, made by `add_stations.py` from OpenStreetMap |
 | `make_kristianstad_core.py` | Rebuilds the core from the SCB urban-area and Naturvårdsverket Ramsar files (not stored in the repository) |
 | `grid.py` | Synthetic 100 m analysis grid for the Kristianstad preset; class codes and colours (design doc §5) |
 | `scenarios.py` | Rule-based scenario generator: infill, edge growth with fixed housing demand, canopy, wetlands (§5.3) |
@@ -40,7 +41,7 @@ All files sit in one flat folder.
 | `ui.py` | Styling, results cards, legend and the Plotly map |
 | `config.toml` | Streamlit theme; copy to `.streamlit/` for deployment |
 | `requirements.txt` | Python dependencies of the app (Streamlit Cloud installs these) |
-| `build_grid.py`, `add_soil.py`, `add_farmland.py`, `add_population.py` | Offline data pipeline that builds the grids; run on your own computer, not by the app. See `PIPELINE.md` |
+| `build_grid.py`, `add_soil.py`, `add_farmland.py`, `add_population.py`, `add_stations.py` | Offline data pipeline that builds the grids; run on your own computer, not by the app. See `PIPELINE.md` |
 | `requirements-pipeline.txt` | Extra dependencies for the pipeline (rasterio, scipy) |
 | `PIPELINE.md` | How to rebuild the grids from NMD, SGU and Jordbruksverket data |
 
@@ -75,7 +76,7 @@ Municipal boundaries: Kommungränser Sverige. Urban-area boundary: SCB. Ramsar s
 | Coefficients in `kpis.py` | Carbon module with cited parameter tables, transport VKT model, farmland weights (§6, §8) |
 | Cooling and nutrient results | Surrogate trained on InVEST Urban Cooling and NDR runs (§7, §9) |
 | `optimiser.py` random search | NSGA-II (`pymoo`) on the surrogate (§9.5) |
-| Missing grid layers | Farmland quality classes, stations and land surface temperature (plan step 2) |
+| Missing grid layers | Farmland quality classes and land surface temperature (plan step 2) |
 | Values marked [TBD] or [CONFIRM] | Validation results and licence checks (§11, §14) |
 
 Every placeholder is isolated in one module, so each can be swapped without touching `app.py`.
@@ -89,4 +90,4 @@ Every placeholder is isolated in one module, so each can be swapped without touc
 - tree-canopy cover, tree height and shrub cover from the NMD object height/cover layer;
 - distances to built-up cells, to water or wetland, and to the town centre.
 
-The infill lever sets the share of new housing built by densifying low-density blocks, nearest the centre first; the rest goes to the edge. Until further data arrives: the city or town centre stands in for stations (infill applies within 1.2 km in Kristianstad and 6 km in Stockholm), and arable-land quality is unweighted. Both grids also hold SCB's 2025 population (1 km squares spread to 100 m cells by building share, with totals, women, men, children 0–4 and people aged 65+ and 80+), used for the Residents layer and the heat-exposure result; Jordbruksverket's 2025 field blocks (share of arable, pasture, wetland and other block land per cell, and the main group), used for the farmland result and map layer, and the SGU soil type (share of peat, gyttja, clay and silt, alluvium, sand and gravel, till, bedrock, fill, water and other soils per cell, the main soil group, an organic-soil flag and the SGU survey method); new wetlands are placed on wet soils first. Rebuild a grid with `build_grid.py`, then `add_soil.py`, `add_farmland.py` and `add_population.py` (see `PIPELINE.md`).
+The infill lever sets the share of new housing built by densifying low-density homes within 1 km of a rail, metro, tram or bus station (OpenStreetMap; ferries left out), nearest the station first; the rest goes to the edge. Station markers can be shown on the map. Arable-land quality is still unweighted. Both grids also hold SCB's 2025 population (1 km squares spread to 100 m cells by building share, with totals, women, men, children 0–4 and people aged 65+ and 80+), used for the Residents layer and the heat-exposure result; Jordbruksverket's 2025 field blocks (share of arable, pasture, wetland and other block land per cell, and the main group), used for the farmland result and map layer, and the SGU soil type (share of peat, gyttja, clay and silt, alluvium, sand and gravel, till, bedrock, fill, water and other soils per cell, the main soil group, an organic-soil flag and the SGU survey method); new wetlands are placed on wet soils first. Rebuild a grid with `build_grid.py`, then `add_soil.py`, `add_farmland.py`, `add_population.py` and `add_stations.py` (see `PIPELINE.md`).

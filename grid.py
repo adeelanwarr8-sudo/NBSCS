@@ -45,6 +45,9 @@ SOILS = {
 }
 WET_SUITABLE_SOILS = (1, 2, 3, 4)  # peat, gyttja, clay and silt, alluvial sediment
 
+# Infill applies to low-density homes within this many cells (100 m) of a station: about a 10-15 minute walk.
+STATION_RADIUS_CELLS = 10
+
 # Residents per cell from SCB's 1 km population grid (nbs_pipeline add_population.py).
 POP_GROUPS = {"pop_total": "All residents", "pop_0_4": "Children 0–4", "pop_65plus": "Aged 65+",
               "pop_80plus": "Aged 80+", "pop_women": "Women"}
@@ -68,7 +71,7 @@ class Grid:
     quality: np.ndarray | None  # arable-land quality class 1 (top) to 3; None = not yet available
     d_centre: np.ndarray  # distance to town centre, cells
     d_river: np.ndarray   # distance to the river (real grid: to water or wetland), cells
-    d_station: np.ndarray  # distance to the station, cells (real grid: town centre until station data arrives)
+    d_station: np.ndarray  # distance to the nearest station, cells (real grid without station data: town centre)
     noise: np.ndarray     # deterministic 0-1 value per cell, used for ranking ties
     real: bool = False
     d_built: np.ndarray | None = None  # distance to built-up cells, cells (real grid)
@@ -77,7 +80,8 @@ class Grid:
     y0: float = 0.0      # SWEREF 99 TM y of the top edge (real grid)
     cell: float = 100.0
     source: str = "synthetic"
-    infill_radius: float = 12.0  # cells from the centre within which infill applies (real grid)
+    infill_radius: float = 12.0  # cells from a station (or the centre) within which infill applies (real grid)
+    stations: bool = False       # True when d_station comes from real station data
     soil: np.ndarray | None = None     # main soil group per cell (SOILS); None = soil map not loaded
     organic: np.ndarray | None = None  # peat + gyttja share of the cell, % (real grid with soil map)
     soil_maptype: np.ndarray | None = None  # SGU survey method per cell (karttyp 2-5; 0 = none)
@@ -164,6 +168,11 @@ def load_real_grid(parquet_path, area_geom_3006, infill_radius: float = 12.0) ->
         farm_pasture = np.zeros((nr, nc))
         farm_pasture[rr, cc] = sub["farm_pasture"].to_numpy() / 100
         source += " and Jordbruksverket field blocks"
+    stations = "d_station_m" in sub.columns
+    d_station = arr("d_station_m", 1e9, 100) if stations else d_centre
+    if stations:
+        infill_radius = STATION_RADIUS_CELLS
+        source += " and OpenStreetMap stations"
     pop = None
     if "pop_total" in sub.columns:
         pop = {}
@@ -173,9 +182,9 @@ def load_real_grid(parquet_path, area_geom_3006, infill_radius: float = 12.0) ->
             pop[key] = a
         source += " and SCB population 2025"
     return Grid(cls=cls, quality=None, d_centre=d_centre, d_river=arr("d_water_m", 1e9, 100),
-                d_station=d_centre, noise=_noise(c_abs, r_abs), real=True,
+                d_station=d_station, noise=_noise(c_abs, r_abs), real=True,
                 d_built=arr("d_built_m", 1e9, 100), canopy=arr("canopy_pct", np.nan),
                 x0=float(x_left), y0=float(y_top), source=source,
                 infill_radius=infill_radius, soil=soil, organic=organic,
                 soil_maptype=maptype, farm=farm, farm_arable=farm_arable, farm_pasture=farm_pasture,
-                pop=pop)
+                pop=pop, stations=stations)

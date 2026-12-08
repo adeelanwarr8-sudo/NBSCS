@@ -359,7 +359,7 @@ def grid_overlay_png(grid, sc, layer: str, swipe_pct: int, outline: bool, roofs:
 
 
 def real_grid_map(grid, sc, layer: str, swipe_pct: int, outline: bool, roofs: int, basemap: str,
-                  study, municipality_geom, opacity: float = 0.8) -> go.Figure:
+                  study, municipality_geom, opacity: float = 0.8, stations=None) -> go.Figure:
     """The grid as a picture on a real basemap, with the study area and municipality outlines."""
     import geopandas as gpd
     from pyproj import Transformer
@@ -371,6 +371,17 @@ def real_grid_map(grid, sc, layer: str, swipe_pct: int, outline: bool, roofs: in
     corners = [list(to_ll.transform(x, y)) for x, y in [(xl, yt), (xr, yt), (xr, yb), (xl, yb)]]
 
     fig = study_area_map(study, municipality_geom, basemap)
+    if stations is not None and len(stations):
+        st = stations.to_crs(4326)
+        styles = {"rail": ("Rail station", "#C0392B", 10), "metro": ("Metro station", "#1F5FA8", 9),
+                  "tram": ("Tram / light rail", "#2E8B57", 7), "bus": ("Bus terminal", "#E08E0B", 8)}
+        for kind, (label, col, size) in styles.items():
+            sub = st[st["type"] == kind]
+            if sub.empty:
+                continue
+            fig.add_trace(go.Scattermap(lon=sub.geometry.x, lat=sub.geometry.y, mode="markers", name=label,
+                                        text=sub["name"], hovertemplate="%{text}<extra>" + label + "</extra>",
+                                        marker=dict(size=size, color=col)))
     cfg = fig.layout.map.to_plotly_json()
     layers = list(cfg.get("layers", []))
     layers.append(dict(sourcetype="image", source=uri, coordinates=corners, below="traces", opacity=opacity))

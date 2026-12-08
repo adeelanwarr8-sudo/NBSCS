@@ -42,4 +42,12 @@ python add_population.py grid_stockholm.parquet S_BEFOLKNING2025.gpkg aoi_stockh
 
 Input: SCB statistik på rutor (1 km squares, SWEREF 99 TM), with total, sex and five-year age groups, and the municipal boundary. Each square's residents are spread over its 100 m cells by building share (dense and low-density built-up cells count fully, other cells at 10%). Border squares are scaled by the share of their area inside the municipality, because they also count residents of the neighbouring municipality: for Stockholm this gives 989,489 against SCB's municipal total of 999,239 (31 December 2025). Output columns: `pop_total`, `pop_women`, `pop_men`, `pop_0_4`, `pop_65plus`, `pop_80plus` (residents per cell). The age and sex mix is assumed even within each square.
 
-Data: NMD2023 v2.1 and NMD2023 object height/cover v1.0, Naturvårdsverket, CC0. Jordarter 1:25 000–1:100 000, SGU, CC0. Jordbruksblock 2025, Jordbruksverket. Statistik på rutor 2025, SCB.
+## Add the stations
+
+```bash
+python add_stations.py grid_stockholm.parquet STATIONS.geojson aoi_stockholm_municipality.geojson stations_stockholm.geojson
+```
+
+Input: an overpass-turbo GeoJSON export of rail, metro, tram and light-rail stations and bus terminals (the query is in the project notes). Ferry terminals and unnamed points are left out, and points of the same type and name within 300 m are merged. Output: `d_station_m` in the grid (metres to the nearest station) and the cleaned stations inside the municipality as GeoJSON for the map. Stations just outside the municipality are not counted.
+
+Data: NMD2023 v2.1 and NMD2023 object height/cover v1.0, Naturvårdsverket, CC0. Jordarter 1:25 000–1:100 000, SGU, CC0. Jordbruksblock 2025, Jordbruksverket. Statistik på rutor 2025, SCB. Stations © OpenStreetMap contributors, ODbL.

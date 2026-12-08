@@ -56,9 +56,24 @@ def get_preset(name: str):
     return aoi.preset(name)
 
 
-# Municipality-wide grids built by nbs_pipeline/build_grid.py, and the infill radius around the centre (cells).
+# Municipality-wide grids built by build_grid.py, and the infill radius around the centre (cells), used only
+# when a grid has no station data (with stations the radius is 1 km from a station, grid.STATION_RADIUS_CELLS).
 REAL_GRIDS = {"Kristianstad": (aoi.HERE / "grid_kristianstad.parquet", 12),
               "Stockholm": (aoi.HERE / "grid_stockholm.parquet", 60)}
+STATION_FILES = {"Kristianstad": aoi.HERE / "stations_kristianstad.geojson",
+                 "Stockholm": aoi.HERE / "stations_stockholm.geojson"}
+
+
+@st.cache_resource
+def stations_for(municipality: str, area_wkb: bytes):
+    """Stations inside the study area, or None when there is no station file."""
+    import geopandas as gpd
+    import shapely
+    path = STATION_FILES.get(municipality)
+    if path is None or not path.exists():
+        return None
+    st_ = gpd.read_file(path).to_crs(3006)
+    return st_[st_.within(shapely.from_wkb(area_wkb).buffer(1))]
 
 
 @st.cache_resource
@@ -132,8 +147,8 @@ with st.sidebar:
 
     st.markdown("### Growth levers")
     st.slider("Infill share of new housing (%)", 0, 100, step=5, key="infill",
-              help="Share of the new residents housed by densifying low-density blocks, nearest the centre first "
-                   "(station locations pending). The rest goes to the town edge.")
+              help="Share of the new residents housed by densifying low-density homes within 1 km of a rail, "
+                   "metro, tram or bus station, nearest the station first. The rest goes to the town edge.")
     st.slider("Edge-growth restriction (%)", 0, 100, step=5, key="restrict",
               help="Caps new building on farmland at the town edge.")
 
@@ -219,6 +234,7 @@ with tab_map:
             layer = c1.selectbox("Layer", layers)
             basemap = c2.radio("Basemap", ["Map", "Satellite"], index=1, horizontal=True, key="basemap")
             outline = c3.checkbox("Outline changed cells", value=True)
+            show_st = c3.checkbox("Show stations", value=grid.stations, disabled=not grid.stations)
             s1, s2 = st.columns([3, 1])
             swipe = s1.slider("Swipe: baseline on the left, scenario on the right", 0, 100, 50, step=2)
             opacity = s2.slider("Grid opacity", 0.2, 1.0, 0.8, step=0.1)
@@ -226,7 +242,8 @@ with tab_map:
             st.caption(f"{int(grid.mask.sum()):,} cells of 100 m from {grid.source} · "
                        f"{int(sc.changed.sum())} cells changed in this scenario")
             st.plotly_chart(real_grid_map(grid, sc, layer, swipe, outline, lv.roofs, basemap, study,
-                                          aoi.municipality(study.municipality), opacity),
+                                          aoi.municipality(study.municipality), opacity,
+                                          stations_for(study.municipality, study.geometry.wkb) if show_st else None),
                             width="stretch", config={"displayModeBar": False, "scrollZoom": True})
             st.markdown(legend_html(layer), unsafe_allow_html=True)
             credit = "Imagery: Esri World Imagery" if basemap == "Satellite" else "Basemap © OpenStreetMap contributors"
@@ -235,6 +252,8 @@ with tab_map:
                 soil_credit += " Farmland: Jordbruksverket field blocks."
             if grid.pop is not None:
                 soil_credit += " Population: SCB statistik på rutor 2025."
+            if grid.stations:
+                soil_credit += " Stations: © OpenStreetMap contributors (ODbL)."
             st.caption(f"{credit}. Land cover: NMD2023 v2.1, Naturvårdsverket (CC0).{soil_credit} "
                        "Boundaries: Kommungränser Sverige, SCB urban areas, Naturvårdsverket.")
             if layer == "Residents":
@@ -481,6 +500,9 @@ with tab_method:
              "[CONFIRM]"],
             ["Land surface temperature", "Landsat 8/9 Collection 2", "30 m", "Open"],
             ["Air temperature, evapotranspiration", "SMHI stations; ERA5-Land", "Station; 9 km", "Open"],
+            ["Public-transport stations (rail, metro, tram, bus terminal)", "OpenStreetMap via Overpass, December 2026; ferries left out",
+             "Points; distance to nearest station per 100 m cell" if grid.stations else f"Not yet loaded for {study.municipality}",
+             "ODbL (© OpenStreetMap contributors)"],
             ["Elevation and catchments", "Lantmäteriet elevation model; SMHI sub-catchments", "[CONFIRM]", "[CONFIRM]"],
             ["Population (total, by sex, by five-year age group)", "SCB statistik på rutor, 31 December 2025",
              "1 km squares spread to 100 m by building share; border squares scaled by area inside the municipality"
