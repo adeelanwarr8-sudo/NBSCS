@@ -1,8 +1,8 @@
-# NBS-CarbonSim: user interface (v0.2)
+# NBS-CarbonSim: user interface (v0.3)
 
 Streamlit interface for NBS-CarbonSim, a spatial decision-support prototype for comparing land-use and nature-based solution (NBS) scenarios. This version implements the full interface from Section 10 of the technical design document, on real NMD-based grids for Stockholm and Kristianstad.
 
-> **Status:** the interface is complete and working. **Both Stockholm and Kristianstad run on real 100 m grids** built from NMD2023 v2.1 land cover and tree canopy, drawn on a real basemap. The results numbers are still **illustrative placeholders**, not model output.
+> **Status:** the interface is complete and working. **Both Stockholm and Kristianstad run on real 100 m grids** built from NMD2023 v2.1 land cover and tree canopy, drawn on a real basemap. Carbon, transport and farmland results use cited values; **air-temperature and nutrient results are still illustrative placeholders**, not model output.
 
 ## Run it
 
@@ -36,10 +36,13 @@ All files sit in one flat folder.
 | `make_kristianstad_core.py` | Rebuilds the core from the SCB urban-area and Naturvårdsverket Ramsar files (not stored in the repository) |
 | `grid.py` | Synthetic 100 m analysis grid for the Kristianstad preset; class codes and colours (design doc §5) |
 | `scenarios.py` | Rule-based scenario generator: infill, edge growth with fixed housing demand, canopy, wetlands (§5.3) |
-| `kpis.py` | The eight results, out-of-range check and map layers. Carbon comes from `carbon.py`; **transport, air-temperature and nutrient coefficients are still placeholders** (§7–8) |
+| `kpis.py` | The eight results, out-of-range check and map layers. Carbon comes from `carbon.py`, transport from `transport.py`; **air-temperature and nutrient coefficients are still placeholders** (§7) |
 | `carbon.py` | Carbon module (§6): stocks in four pools per cell, one-off transition change, change in annual net flux (CO₂, CH₄, N₂O), Monte Carlo ranges (500 draws) |
 | `carbon_params.csv` | The 34 carbon parameters, each with low, central and high values and a source (IPCC Wetlands Supplement, IPCC 2006/2019, Swedish NFI and soil inventories, Nowak et al. 2013) |
 | `test_carbon.py` | Unit tests for the carbon module (`python -m pytest test_carbon.py`) |
+| `transport.py` | Transport module (§8.1): car km per resident from residents per km², distance to the centre and to the nearest station (Ewing & Cervero 2010 elasticities, intercept per municipality); avoided emissions of infill residents against the town-edge reference; fleet factor by electric-car share; ranges from 200 draws |
+| `transport_params.csv` | Elasticities, calibration targets (Kolada/Trafikanalys car km per resident 2024: Stockholm 4,293 km, Kristianstad 6,273 km), emission factors and the fitted intercepts, each with a source |
+| `test_transport.py` | Unit tests for the transport module, including that the fit reproduces both municipal averages |
 | `benchmark_invest_carbon.py` | Compares the carbon stock with the InVEST Carbon model; run where InVEST is installed (see `PIPELINE.md`) |
 | `optimiser.py` | Placeholder search with Pareto front and weighted scoring (§9.5) |
 | `ui.py` | Styling, results cards, legend and the Plotly map |
@@ -77,7 +80,7 @@ Municipal boundaries: Kommungränser Sverige. Urban-area boundary: SCB. Ramsar s
 | Item | Replaced by |
 | --- | --- |
 | Synthetic grid in `grid.py` | Pipeline grid from NMD, SGU, Jordbruksverket and SCB data (§4–5) |
-| Coefficients in `kpis.py` | Transport VKT model (§8.1); cooling and nutrients from InVEST and the surrogate (§7, §9) |
+| Coefficients in `kpis.py` | Cooling and nutrients from InVEST and the surrogate (§7, §9) |
 | Cooling and nutrient results | Surrogate trained on InVEST Urban Cooling and NDR runs (§7, §9) |
 | `optimiser.py` random search | NSGA-II (`pymoo`) on the surrogate (§9.5) |
 | Values marked [TBD] or [CONFIRM] | Validation results and licence checks (§11, §14) |

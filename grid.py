@@ -7,6 +7,7 @@ forest and a lake, so the interface can be built and tested end to end.
 """
 
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 
@@ -94,6 +95,7 @@ class Grid:
     fq_shares: dict | None = None           # share (0-1) of each level per cell: {1: High, 2: Medium, 3: Lower}
     lst: np.ndarray | None = None           # median summer land surface temperature, °C (Landsat 2022-2026)
     lst_p90: np.ndarray | None = None       # 90th percentile summer land surface temperature, °C
+    place: str = "synthetic"                # municipality of a real grid ("stockholm", "kristianstad")
 
     @property
     def mask(self) -> np.ndarray:
@@ -206,4 +208,5 @@ def load_real_grid(parquet_path, area_geom_3006, infill_radius: float = 12.0) ->
                 infill_radius=infill_radius, soil=soil, organic=organic,
                 soil_maptype=maptype, farm=farm, farm_arable=farm_arable, farm_pasture=farm_pasture,
                 pop=pop, stations=stations, lst=lst, lst_p90=lst_p90,
-                fq_weight=fq_weight, fq_shares=fq_shares)
+                fq_weight=fq_weight, fq_shares=fq_shares,
+                place=Path(parquet_path).stem.replace("grid_", ""))

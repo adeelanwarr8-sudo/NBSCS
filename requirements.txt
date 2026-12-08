@@ -8,3 +8,4 @@ shapely>=2.0
 pyproj>=3.6
 pyarrow>=14
 pillow>=10
+scipy>=1.11

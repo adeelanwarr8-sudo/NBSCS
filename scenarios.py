@@ -47,6 +47,20 @@ def _take(cls: np.ndarray, order: np.ndarray, n: int, to: int) -> np.ndarray:
     return taken
 
 
+def edge_candidates(grid: Grid) -> np.ndarray:
+    """Flat indices of cells open to edge growth, in the order they are taken. Also used by transport.py
+    as the reference: where the same residents would live if they were not housed as infill."""
+    flat_base = grid.cls.reshape(-1)
+    noise = grid.noise.reshape(-1)
+    if grid.real:  # farmland next to the existing built-up area, closest first
+        dist = grid.d_built.reshape(-1)
+        cand = np.where(np.isin(flat_base, (ARABLE, GRASS)) & (dist >= 1) & (dist <= 4))[0]
+    else:
+        dist = grid.d_centre.reshape(-1)
+        cand = np.where(np.isin(flat_base, (ARABLE, GRASS)) & (dist >= 8) & (dist < 12))[0]
+    return cand[np.lexsort((noise[cand], dist[cand]))]
+
+
 def apply_levers(grid: Grid, lv: Levers) -> Scenario:
     base = grid.cls
     cls = base.copy()
@@ -65,14 +79,7 @@ def apply_levers(grid: Grid, lv: Levers) -> Scenario:
     # 2. The rest goes to the town edge, up to the cap set by the edge-growth restriction.
     remaining = max(0, demand_cells - n_infill)
     cap = round(EDGE_CAPACITY_CELLS * (1 - lv.restrict / 100))
-    if grid.real:  # farmland next to the existing built-up area, closest first
-        dist = grid.d_built.reshape(-1)
-        cand = np.where(np.isin(flat_base, (ARABLE, GRASS)) & (dist >= 1) & (dist <= 4))[0]
-    else:
-        dist = grid.d_centre.reshape(-1)
-        cand = np.where(np.isin(flat_base, (ARABLE, GRASS)) & (dist >= 8) & (dist < 12))[0]
-    cand = cand[np.lexsort((noise[cand], dist[cand]))]
-    edge_taken = _take(cls, cand, min(remaining, cap), LOW)
+    edge_taken = _take(cls, edge_candidates(grid), min(remaining, cap), LOW)
     n_edge = edge_taken.size
     unmet = (remaining - n_edge) * RESIDENTS_PER_CELL
 

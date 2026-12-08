@@ -66,6 +66,21 @@ python add_farm_quality.py grid_kristianstad.parquet K_DSMS2025_LER.tif K_DSMS20
 
 Input: DSMS 2025, SLU's digital soil map of arable land (Digitala åkermarkskartan, 20 m, CC-BY 4.0; downloaded from SGU's Lerhaltskartan page): clay, sand, organic-soil flag and organic matter. Each 20 m pixel gets a USDA texture class and a level: High (loam, silt loam, clay loam, silty clay loam, sandy clay loam), Medium (sandy loam, silt, sandy clay, silty clay, clay up to 60%), Lower (loamy sand, sand, clay over 60%, organic soils). Organic matter is not used for the level because SLU notes its predictions are quite uncertain. Output columns: `fq_high`, `fq_med`, `fq_low` (%), `fq_weight` (High 1.0, Medium 0.7, Lower 0.4), `fq_class`, `clay_pct`, `sand_pct`, `som_pct`, `organic_farm_pct`. Kristianstad: 14% High, 56% Medium, 30% Lower of mapped pixels. Cite: Piikki, K., Söderström, M. 2019, Geoderma 352, 342–350.
 
+## Fit the car-travel function
+
+```
+python fit_vkt.py
+```
+
+Needs the finished grids (population and stations) and the municipality boundaries in the repo. For each municipality it computes car km per resident per cell from the Ewing & Cervero (2010) elasticities in `transport_params.csv` (residents per km² within about 1 km −0.04, distance to the centre +0.22, distance to the nearest station +0.05) and sets the intercept so that the resident-weighted mean equals the registered car km per resident in 2024 (Kolada U07918 × N07935, from Trafikanalys): Stockholm 4,293 km, Kristianstad 6,273 km. It writes `a_stockholm` and `a_kristianstad` back into `transport_params.csv` and prints a check:
+
+| Municipality | Target km | Model mean | Central 10% of residents | Outer 10% of residents |
+|---|---|---|---|---|
+| Stockholm | 4,293 | 4,293 | 2,978 | 5,438 |
+| Kristianstad | 6,273 | 6,273 | 2,923 | 9,685 |
+
+Rerun it whenever the population, stations or elasticities change.
+
 ## Benchmark the carbon module against InVEST
 
 ```bash

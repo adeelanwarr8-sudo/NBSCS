@@ -2,9 +2,9 @@
 
 Run with:  streamlit run app.py
 
-The interface is complete. Carbon (carbon.py) and farmland results use cited values; transport,
-air-temperature and nutrient results are still illustrative placeholders (see kpis.py) until their
-modules and the surrogate are built.
+The interface is complete. Carbon (carbon.py), transport (transport.py, a calibrated proxy) and farmland
+results use cited values; air-temperature and nutrient results are still illustrative placeholders
+(see kpis.py) until InVEST and the surrogate are built.
 """
 
 import json
@@ -164,7 +164,9 @@ with st.sidebar:
     st.markdown("### Accounting")
     period = st.selectbox("Accounting period", [20, 30, 50], format_func=lambda y: f"{y} years")
     gwp = st.selectbox("GWP set", ["AR5", "AR6"], format_func=lambda g: f"IPCC {g}")
-    ev = st.slider("Electric car share, 2040 (%)", 0, 100, 60, step=10)
+    ev = st.slider("Electric car share, 2040 (%)", 0, 100, 60, step=10,
+                   help="Share of car kilometres driven electrically. Today about 19% of cars registered in "
+                        "Stockholm municipality and 5% in Kristianstad are electric (Kolada, 2024).")
     acc = Accounting(period_years=period, gwp=gwp, ev_share=ev)
 
     st.markdown("### Scenarios")
@@ -191,7 +193,7 @@ with head_r:
     with st.popover("Export", width="stretch"):
         settings = {"study_area": {"municipality": study.municipality, "area_km2": round(study.area_km2, 2),
                                    "type": "custom" if area_choice == "Custom area" else "preset"}, "levers": asdict(lv), "accounting": asdict(acc),
-                    "exported": date.today().isoformat(), "engine": "v0.2 (carbon module; transport, cooling and nutrients illustrative)"}
+                    "exported": date.today().isoformat(), "engine": "v0.3 (carbon and transport modules; cooling and nutrients illustrative)"}
         st.download_button("Scenario settings (JSON)", json.dumps(settings, indent=2), "nbs_carbonsim_scenario.json",
                            "application/json", width="stretch")
         kpi_df = pd.DataFrame([{"result": k.title, "central": k.central, "low": k.low, "high": k.high,
@@ -504,7 +506,7 @@ with tab_opt:
 # ---------------- tab 4: method ----------------
 with tab_method:
     st.markdown(f"### Method · {study.municipality}")
-    st.caption("Engine v0.1 · parameters v0.1 · surrogate not yet trained")
+    st.caption("Engine v0.3 · parameters v0.3 · surrogate not yet trained")
     m_left, m_right = st.columns([1.6, 1], gap="large")
     with m_left:
         st.markdown("#### Data sources")
@@ -548,7 +550,8 @@ with tab_method:
          "CO₂, CH₄ and N₂O, IPCC AR5 GWP by default; peat from the SGU soil map; range = 5th–95th percentile of 500 parameter draws"],
         ["Change in carbon stock", "Four pools (above- and below-ground biomass, dead organic matter, soil) per cell, InVEST Carbon logic; one-off change from converting land", "Exact",
          "Swedish forest and farmland soil data, else IPCC Tier 1; biomass losses at once, tree gains only through growth; newly built land loses soil carbon on its sealed share and gets no lawn credit"],
-        ["Avoided transport emissions", "New residents × car km by density and station distance × fleet emission factor", "Exact (proxy)", "Compared with housing the same residents at the town edge"],
+        ["Avoided transport emissions", "Infill residents × (car km at the town edge − car km where they live) × fleet emission factor; car km per resident = log-linear function of residents per km² (1 km), distance to the centre and to the nearest station", "Exact (proxy)",
+         "Ewing & Cervero (2010) elasticities −0.04, +0.22, +0.05; intercept fitted so each municipality's mean equals its registered car km per resident in 2024 (Stockholm 4,293, Kristianstad 6,273 km); fleet factor mixes 135 g/km non-electric and 10 g/km electric by the slider; range = 5th–95th percentile of 200 draws"],
         ["Air temperature, residents in hottest cells", "InVEST Urban Cooling, calibrated on Landsat and SMHI data", "Emulated", "Air temperature on a hot summer day"],
         ["Residents in hottest 10% of cells (now)", "Change in residents living in the 10% hottest populated cells (baseline threshold); new homes add residents", "Emulated", "Landsat surface temperature with 200 m neighbourhood cooling; scenario changes from class averages; also reported for children 0–4, aged 65+ and 80+, and women"],
         ["N and P export", "InVEST Nutrient Delivery Ratio", "Emulated", "Swedish leaching coefficients; relative change"],
@@ -559,12 +562,20 @@ with tab_method:
 
     st.markdown("#### Limitations")
     st.markdown("- No building energy use or embodied carbon of construction.\n"
-                "- Transport is a density-based proxy, not a transport model.\n"
+                "- Transport is a proxy, not a transport model: elasticities are mostly from US studies, car km "
+                "follow where cars are registered (company cars included), and existing residents' driving is unchanged.\n"
                 "- Some urban carbon values come from studies outside Sweden; their ranges are wider.\n"
                 "- Results outside the surrogate's training range are flagged; run the full engine for those.\n"
                 "- Costs enter only as a budget limit in the optimiser.\n"
-                "- Carbon and farmland use cited values. **Transport, air-temperature and nutrient results still use "
+                "- Carbon, transport and farmland use cited values. **Air-temperature and nutrient results still use "
                 "illustrative coefficients** until their modules are built.")
+    with st.expander("Transport parameters (transport_params.csv)"):
+        import transport as _transport
+        st.dataframe(pd.DataFrame([{"Parameter": k, "Low": v["low"], "Central": v["central"], "High": v["high"],
+                                    "Unit": v["unit"], "Applies to": v["applies_to"], "Source": v["source"],
+                                    "Note": v["note"]} for k, v in _transport.load_params().items()]),
+                     hide_index=True, width="stretch")
+        st.caption("Intercepts a_stockholm and a_kristianstad are written by fit_vkt.py.")
     with st.expander("Carbon parameters (carbon_params.csv)"):
         import carbon as _carbon
         st.dataframe(pd.DataFrame([{"Parameter": k, "Low": v["low"], "Central": v["central"], "High": v["high"],

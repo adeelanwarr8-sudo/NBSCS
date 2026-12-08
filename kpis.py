@@ -1,9 +1,9 @@
 """Results (KPIs) and map layers.
 
-Carbon results come from carbon.py (cited parameters in carbon_params.csv) and farmland results from
-the field blocks and soil indicator. The transport, cooling-air and nutrient coefficients here are still
-ILLUSTRATIVE placeholders until their modules and the InVEST-trained surrogate replace them
-(design document, Sections 7 to 9).
+Carbon results come from carbon.py (cited parameters in carbon_params.csv), avoided transport emissions
+from transport.py (transport_params.csv, calibrated by fit_vkt.py) and farmland results from the field
+blocks and soil indicator. The cooling-air and nutrient coefficients here are still ILLUSTRATIVE
+placeholders until InVEST and the trained surrogate replace them (design document, Sections 7 and 9).
 """
 
 from dataclasses import dataclass
@@ -11,6 +11,7 @@ from dataclasses import dataclass
 import numpy as np
 
 import carbon
+import transport
 from grid import ARABLE, CANOPY, DENSE, FOREST, GRASS, GREEN, IND, LOW, WATER, WET, Grid
 from scenarios import RESIDENTS_PER_CELL, Levers, Scenario
 
@@ -64,8 +65,19 @@ def compute_kpis(grid: Grid, sc: Scenario, lv: Levers, acc: Accounting, ranges: 
     flux_note = (f"Ongoing rates {fmt(cr.ongoing_change)} tCO₂e per year (tree growth, peat, wetland methane), "
                  f"plus the stock change spread over {acc.period_years} years. GWP {acc.gwp}")
 
-    # Avoided transport (Section 8.1), scaled by electric-car share.
-    avoided = n_inf * 8.5 * (1 - acc.ev_share * 0.008) / 0.52
+    # Avoided transport (Section 8.1): calibrated car-km function, fleet factor at the electric-car share.
+    tr = transport.evaluate(grid, sc.cls, acc.ev_share)
+    avoided = tr.avoided_t
+    tr_rng = transport.uncertainty(grid, sc.cls, acc.ev_share) if ranges else (avoided, avoided)
+    if tr.infill_residents:
+        tr_note = (f"{tr.infill_residents:,} infill residents drive about {tr.vkt_infill:,.0f} km per year each, "
+                   f"against {tr.vkt_edge:,.0f} km at the town edge (study-area mean {tr.vkt_area_mean:,.0f}). "
+                   f"Fleet factor {tr.ef_kg_km * 1000:.0f} g CO₂ per km at {acc.ev_share}% electric. "
+                   "Proxy: Ewing & Cervero elasticities, calibrated to registered car km per resident (2024)")
+        if tr.edge_ref_cells * transport.NEW_RESIDENTS_PER_CELL < tr.infill_residents:
+            tr_note += ". Fewer edge cells than infill cells: reference uses those available"
+    else:
+        tr_note = "No infill in this scenario, so nothing is avoided"
 
     # Cooling and nutrients (Section 7), emulated in the real tool.
     urban_cells = max(int(np.isin(grid.cls, (DENSE, LOW, IND, GREEN, CANOPY)).sum()), 1)
@@ -116,7 +128,8 @@ def compute_kpis(grid: Grid, sc: Scenario, lv: Levers, acc: Accounting, ranges: 
             "Exact", True, 0, flux_note),
         Kpi("stock", "Change in carbon stock", stock, min(unc["stock"]), max(unc["stock"]), "tCO₂, one-off",
             "Carbon", "Exact", False, 0, stock_note),
-        k("avoided", "Avoided transport emissions", avoided, 0.6, 1.4, "tCO₂e per year (proxy)", "Transport", "Exact", False),
+        Kpi("avoided", "Avoided transport emissions", avoided, min(tr_rng), max(tr_rng), "tCO₂e per year (proxy)",
+            "Transport", "Exact", False, 0, tr_note),
         k("cool", "Hot-day air temperature", cool, 0.6, 1.3, "°C, study-area mean", "Urban Cooling", "Emulated", True, 2),
         k("hot", "Residents in hottest 10% of cells", hot, 0.7, 1.2, "persons", "Urban Cooling", "Emulated", True,
           note=hot_note),
