@@ -33,7 +33,7 @@ def search(grid: Grid, base: Levers, acc: Accounting, budget_ha: int, weights: d
         land = sc.n_canopy + sc.n_wetland + lv.roofs * ROOF_HA_PER_PCT
         if land > budget_ha:
             continue
-        k = {x.key: x.central for x in compute_kpis(grid, sc, lv, acc)}
+        k = {x.key: x.central for x in compute_kpis(grid, sc, lv, acc, ranges=False)}
         rows.append({
             "infill": lv.infill, "canopy": lv.canopy, "roofs": lv.roofs, "wetland_ha": lv.wetland_ha,
             "canopy_ha": sc.n_canopy, "roof_ha": round(lv.roofs * ROOF_HA_PER_PCT, 1), "land_ha": round(land, 1),

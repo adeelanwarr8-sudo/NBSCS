@@ -66,4 +66,15 @@ python add_farm_quality.py grid_kristianstad.parquet K_DSMS2025_LER.tif K_DSMS20
 
 Input: DSMS 2025, SLU's digital soil map of arable land (Digitala åkermarkskartan, 20 m, CC-BY 4.0; downloaded from SGU's Lerhaltskartan page): clay, sand, organic-soil flag and organic matter. Each 20 m pixel gets a USDA texture class and a level: High (loam, silt loam, clay loam, silty clay loam, sandy clay loam), Medium (sandy loam, silt, sandy clay, silty clay, clay up to 60%), Lower (loamy sand, sand, clay over 60%, organic soils). Organic matter is not used for the level because SLU notes its predictions are quite uncertain. Output columns: `fq_high`, `fq_med`, `fq_low` (%), `fq_weight` (High 1.0, Medium 0.7, Lower 0.4), `fq_class`, `clay_pct`, `sand_pct`, `som_pct`, `organic_farm_pct`. Kristianstad: 14% High, 56% Medium, 30% Lower of mapped pixels. Cite: Piikki, K., Söderström, M. 2019, Geoderma 352, 342–350.
 
+## Benchmark the carbon module against InVEST
+
+```bash
+conda create -n invest -c conda-forge python=3.12 natcap.invest pandas pyarrow geopandas
+conda activate invest
+python benchmark_invest_carbon.py Kristianstad
+python benchmark_invest_carbon.py Stockholm
+```
+
+Writes the study area's land-cover raster and the pool table that `carbon.py` uses (`carbon.pool_table`), runs InVEST Carbon, and compares total stocks; they must agree within 0.1%. InVEST needs GDAL, so it runs on your own computer, not on Streamlit Cloud.
+
 Data: NMD2023 v2.1 and NMD2023 object height/cover v1.0, Naturvårdsverket, CC0. Jordarter 1:25 000–1:100 000, SGU, CC0. Jordbruksblock 2025, Jordbruksverket. Statistik på rutor 2025, SCB. Stations © OpenStreetMap contributors, ODbL. Landsat 8–9, USGS/NASA. DSMS 2025, SLU, CC-BY 4.0.

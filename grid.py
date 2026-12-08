@@ -76,6 +76,7 @@ class Grid:
     real: bool = False
     d_built: np.ndarray | None = None  # distance to built-up cells, cells (real grid)
     canopy: np.ndarray | None = None   # tree-canopy cover, % (real grid)
+    sealed: np.ndarray | None = None   # sealed share (buildings + paved), 0-1 (real grid)
     x0: float = 0.0      # SWEREF 99 TM x of the left edge (real grid)
     y0: float = 0.0      # SWEREF 99 TM y of the top edge (real grid)
     cell: float = 100.0
@@ -200,6 +201,7 @@ def load_real_grid(parquet_path, area_geom_3006, infill_radius: float = 12.0) ->
     return Grid(cls=cls, quality=quality, d_centre=d_centre, d_river=arr("d_water_m", 1e9, 100),
                 d_station=d_station, noise=_noise(c_abs, r_abs), real=True,
                 d_built=arr("d_built_m", 1e9, 100), canopy=arr("canopy_pct", np.nan),
+                sealed=arr("frac_building", 0.0) + arr("frac_paved", 0.0),
                 x0=float(x_left), y0=float(y_top), source=source,
                 infill_radius=infill_radius, soil=soil, organic=organic,
                 soil_maptype=maptype, farm=farm, farm_arable=farm_arable, farm_pasture=farm_pasture,

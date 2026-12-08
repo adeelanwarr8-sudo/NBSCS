@@ -1,15 +1,16 @@
 """Results (KPIs) and map layers.
 
-IMPORTANT: every coefficient here is an ILLUSTRATIVE placeholder so the
-interface can be built and tested. They are not model output. The real
-values come from the carbon, transport and farmland modules and the
-InVEST-trained surrogate (design document, Sections 6 to 9).
+Carbon results come from carbon.py (cited parameters in carbon_params.csv) and farmland results from
+the field blocks and soil indicator. The transport, cooling-air and nutrient coefficients here are still
+ILLUSTRATIVE placeholders until their modules and the InVEST-trained surrogate replace them
+(design document, Sections 7 to 9).
 """
 
 from dataclasses import dataclass
 
 import numpy as np
 
+import carbon
 from grid import ARABLE, CANOPY, DENSE, FOREST, GRASS, GREEN, IND, LOW, WATER, WET, Grid
 from scenarios import RESIDENTS_PER_CELL, Levers, Scenario
 
@@ -46,13 +47,22 @@ def _band(v: float, lo: float, hi: float) -> tuple[float, float]:
     return (min(a, b), max(a, b))
 
 
-def compute_kpis(grid: Grid, sc: Scenario, lv: Levers, acc: Accounting) -> list[Kpi]:
+def compute_kpis(grid: Grid, sc: Scenario, lv: Levers, acc: Accounting, ranges: bool = True) -> list[Kpi]:
+    """ranges=False skips the carbon Monte Carlo (used by the optimiser, which only needs central values)."""
     n_can, n_wet, n_edge, n_inf = sc.n_canopy, sc.n_wetland, sc.n_edge, sc.n_infill
 
-    # Carbon (Section 6): stock change, plus ongoing fluxes and stock change spread over T.
-    stock = n_can * 55 + n_wet * 30 - n_edge * 90 - n_inf * 5
-    ch4 = n_wet * 0.4 * (27 / 28 if acc.gwp == "AR6" else 1.0)
-    flux = -(n_can * 1.2) - (n_wet * 1.1) + ch4 - stock / acc.period_years
+    # Carbon (Section 6): carbon.py with cited parameters; ranges from a Monte Carlo over all parameters.
+    cr = carbon.evaluate(grid, sc.cls, acc.period_years, acc.gwp)
+    stock, flux = cr.stock_change_tco2, cr.flux_change
+    if ranges:
+        unc = carbon.uncertainty(grid, sc.cls, acc.period_years, acc.gwp)
+    else:
+        unc = {"stock": (stock, stock), "flux": (flux, flux)}
+    stock_note = (f"Biomass {fmt(cr.biomass_change_tco2)}, mineral soil {fmt(cr.soil_change_tco2)} tCO₂ "
+                  f"(soil change over 20 years). Study-area stock {cr.stock_base_tc / 1e6:,.2f} Mt C. "
+                  "Range: 5th–95th percentile over parameter uncertainty")
+    flux_note = (f"Ongoing rates {fmt(cr.ongoing_change)} tCO₂e per year (tree growth, peat, wetland methane), "
+                 f"plus the stock change spread over {acc.period_years} years. GWP {acc.gwp}")
 
     # Avoided transport (Section 8.1), scaled by electric-car share.
     avoided = n_inf * 8.5 * (1 - acc.ev_share * 0.008) / 0.52
@@ -102,8 +112,10 @@ def compute_kpis(grid: Grid, sc: Scenario, lv: Levers, acc: Accounting) -> list[
         return Kpi(key, title, v, a, b, unit, module, method, lower, dec, note)
 
     return [
-        k("flux", "Net carbon flux", flux, 0.7, 1.35, "tCO₂e per year", "Carbon", "Exact", True),
-        k("stock", "Change in carbon stock", stock, 0.75, 1.3, "tCO₂e, total", "Carbon", "Exact", False),
+        Kpi("flux", "Net carbon flux", flux, min(unc["flux"]), max(unc["flux"]), "tCO₂e per year", "Carbon",
+            "Exact", True, 0, flux_note),
+        Kpi("stock", "Change in carbon stock", stock, min(unc["stock"]), max(unc["stock"]), "tCO₂, one-off",
+            "Carbon", "Exact", False, 0, stock_note),
         k("avoided", "Avoided transport emissions", avoided, 0.6, 1.4, "tCO₂e per year (proxy)", "Transport", "Exact", False),
         k("cool", "Hot-day air temperature", cool, 0.6, 1.3, "°C, study-area mean", "Urban Cooling", "Emulated", True, 2),
         k("hot", "Residents in hottest 10% of cells", hot, 0.7, 1.2, "persons", "Urban Cooling", "Emulated", True,

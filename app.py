@@ -2,8 +2,9 @@
 
 Run with:  streamlit run app.py
 
-The interface is complete; the numbers behind it are illustrative placeholders
-(see kpis.py) until the carbon, transport, farmland and surrogate modules are built.
+The interface is complete. Carbon (carbon.py) and farmland results use cited values; transport,
+air-temperature and nutrient results are still illustrative placeholders (see kpis.py) until their
+modules and the surrogate are built.
 """
 
 import json
@@ -185,12 +186,12 @@ kpis = compute_kpis(grid, sc, lv, acc)
 head_l, head_r = st.columns([5, 1])
 with head_l:
     st.markdown('<div class="app-bar"><span class="app-title">NBS-CarbonSim</span>'
-                '<span class="chip-warn">Illustrative values · not model output</span></div>', unsafe_allow_html=True)
+                '<span class="chip-warn">Partly illustrative · see Method</span></div>', unsafe_allow_html=True)
 with head_r:
     with st.popover("Export", width="stretch"):
         settings = {"study_area": {"municipality": study.municipality, "area_km2": round(study.area_km2, 2),
                                    "type": "custom" if area_choice == "Custom area" else "preset"}, "levers": asdict(lv), "accounting": asdict(acc),
-                    "exported": date.today().isoformat(), "engine": "v0.1 (illustrative)"}
+                    "exported": date.today().isoformat(), "engine": "v0.2 (carbon module; transport, cooling and nutrients illustrative)"}
         st.download_button("Scenario settings (JSON)", json.dumps(settings, indent=2), "nbs_carbonsim_scenario.json",
                            "application/json", width="stretch")
         kpi_df = pd.DataFrame([{"result": k.title, "central": k.central, "low": k.low, "high": k.high,
@@ -543,8 +544,10 @@ with tab_method:
 
     st.markdown("#### How each result is calculated")
     st.dataframe(pd.DataFrame([
-        ["Net carbon flux", "Ongoing rates per class and soil, plus stock change spread over the accounting period", "Exact", "CH₄ from rewetting included; IPCC AR5 GWP by default"],
-        ["Change in carbon stock", "Four carbon pools per land-cover class; matches the InVEST Carbon model", "Exact", "Swedish inventory values, else IPCC Tier 1"],
+        ["Net carbon flux", "Change in ongoing rates (tree growth, forest removals, drained and rewetted peat, wetland CH₄) plus the one-off stock change spread over the accounting period", "Exact",
+         "CO₂, CH₄ and N₂O, IPCC AR5 GWP by default; peat from the SGU soil map; range = 5th–95th percentile of 500 parameter draws"],
+        ["Change in carbon stock", "Four pools (above- and below-ground biomass, dead organic matter, soil) per cell, InVEST Carbon logic; one-off change from converting land", "Exact",
+         "Swedish forest and farmland soil data, else IPCC Tier 1; biomass losses at once, tree gains only through growth; newly built land loses soil carbon on its sealed share and gets no lawn credit"],
         ["Avoided transport emissions", "New residents × car km by density and station distance × fleet emission factor", "Exact (proxy)", "Compared with housing the same residents at the town edge"],
         ["Air temperature, residents in hottest cells", "InVEST Urban Cooling, calibrated on Landsat and SMHI data", "Emulated", "Air temperature on a hot summer day"],
         ["Residents in hottest 10% of cells (now)", "Change in residents living in the 10% hottest populated cells (baseline threshold); new homes add residents", "Emulated", "Landsat surface temperature with 200 m neighbourhood cooling; scenario changes from class averages; also reported for children 0–4, aged 65+ and 80+, and women"],
@@ -560,4 +563,13 @@ with tab_method:
                 "- Some urban carbon values come from studies outside Sweden; their ranges are wider.\n"
                 "- Results outside the surrogate's training range are flagged; run the full engine for those.\n"
                 "- Costs enter only as a budget limit in the optimiser.\n"
-                "- **This version uses a synthetic grid and illustrative coefficients.**")
+                "- Carbon and farmland use cited values. **Transport, air-temperature and nutrient results still use "
+                "illustrative coefficients** until their modules are built.")
+    with st.expander("Carbon parameters (carbon_params.csv)"):
+        import carbon as _carbon
+        st.dataframe(pd.DataFrame([{"Parameter": k, "Low": v["low"], "Central": v["central"], "High": v["high"],
+                                    "Unit": v["unit"], "Applies to": v["applies_to"], "Source": v["source"],
+                                    "Note": v["note"]} for k, v in _carbon.load_params().items()]),
+                     hide_index=True, width="stretch")
+        st.caption("Every value has a source. Values marked as judgement in the source or note column are "
+                   "the model's own assumptions and are the first candidates for review.")

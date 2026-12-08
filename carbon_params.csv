@@ -1,0 +1,35 @@
+key,low,central,high,unit,applies_to,source,note
+forest_tree_biomass,40,55,75,t C/ha,Forest (NMD forest away from built-up),Swedish NFI (SLU): 2649 Mt d.m. tree biomass on 27.9 Mha forest land = 47 t C/ha nationally; southern Sweden is more productive,Central 55 for Götaland/Svealand; range is judgement around the national mean
+forest_root_share,0.20,0.25,0.30,fraction of tree biomass,Forest,Swedish NFI Table 1.11b: stump and roots about 25% of total tree biomass,Splits tree biomass into above- and below-ground pools
+forest_dom,22,37,46,t C/ha,Forest,Olsson et al. 2009 Silva Fennica 43(2): O-horizon 3.5 kg C/m2 in the south (2.0 dry; 4.4 slightly moist); NFI dead wood 10 m3/ha (about 2 t C/ha),Dead organic matter = forest floor (O-horizon) + dead wood
+forest_soc_mineral,47,64,80,t C/ha,Forest on mineral soil,Olsson et al. 2009: total soil (O-horizon + mineral 0-50 cm) about 9.9 kg C/m2 in the south minus the O-horizon (3.5); low = dry sites (6.7 - 2.0),Mineral soil only; forest floor is in forest_dom; high is judgement
+forest_net_removal,1.1,1.5,1.9,t CO2/ha/yr removal,Forest,"Naturvårdsverket: net removal on Swedish forest land 53 Mt CO2e/yr on average 1990-2024 and 32 Mt in 2023, over 27.9 Mha (1.9 and 1.1 t/ha)",Applied as a removal on forest cells (all pools); central is the midpoint
+cropland_soc_mineral,70,90,110,t C/ha,Arable land on mineral soil,"Andrén et al. 2008 Nutr Cycl Agroecosyst 81:129-144: about 270 Mt C in 0-25 cm topsoil of about 3 Mha Swedish agricultural land",Range is judgement (+/- about 20%); mineral arable soils are close to balance (same source) so no ongoing rate
+flu_cropland,0.62,0.70,0.78,relative factor,Arable land,IPCC 2019 Refinement Vol 4 Table 5.5: long-term cultivated cool temperate/boreal moist FLU 0.70 (error +/-12%),Used to derive the reference soil carbon stock: SOCref = cropland_soc_mineral / flu_cropland
+fmg_turf,1.01,1.14,1.27,relative factor,"Urban green, urban tree canopy and the unsealed part of built-up cells",IPCC 2006 Vol 4 Ch 8 (turfgrass: use improved grassland) and Table 6.2: improved grassland FMG 1.14 (error +/-11%),
+f_sealed,0.7,0.8,0.9,relative factor,Sealed (built and paved) part of built-up cells,IPCC 2006 Vol 4 Ch 8: for paved area assume FLU x FMG x FI is 0.8 times that of the previous land use,Range is judgement
+flu_wetland_new,0.72,0.80,0.88,relative factor,New wetland on mineral soil (years 1-20),IPCC 2013 Wetlands Supplement Table 5.3: rewetting of cropland with inland wetland mineral soils FLU 0.80 (error 10%) for years 1-20,Soil carbon gain from 0.70 to 0.80 of SOCref over 20 years
+cropland_biomass,3.5,4.7,5.9,t C/ha,Arable land,IPCC 2006 Vol 4 Table 8.4: annual cropland biomass carbon 4.7 t C/ha,Lost when built on; range +/-25% judgement
+grassland_biomass,1.6,6.4,11.2,t C/ha,"Pasture, open grassland and wetland vegetation",IPCC 2006 Vol 4 Table 6.4 cold temperate wet: 13.6 t d.m./ha total non-woody biomass x 0.47 (error +/-75%),Table value to verify against the original
+urban_tree_storage,57.7,76.9,96.1,t C/ha crown cover,Trees in built-up areas and urban green,Nowak et al. 2013 Environ Pollut 178:229-236: 7.69 kg C per m2 of tree cover (28 US cities),"Whole tree (incl. roots); range +/-25% judgement, as Swedish trees grow more slowly"
+urban_tree_growth,1.42,2.1,2.78,t C/ha crown cover/yr,Trees in built-up areas and urban green,IPCC 2019 Refinement Vol 4 Table 8.1: crown-cover growth rate cold temperate and boreal 2.1 (SD 0.34; Pasher et al. 2014),Gross growth; range +/-2 SD
+organic_soc,100,150,250,t C/ha (0-30 cm),Organic soil (peat and gyttja),Judgement: bulk density about 0.1 g/cm3 and about 50% carbon gives about 50 kg C/m3 of peat,For the stock figure only; IPCC has no Tier 1 stock method for organic soils; fluxes use emission factors below
+os_crop_co2,6.5,7.9,9.4,t CO2-C/ha/yr,Drained organic soil under arable land,IPCC 2013 Wetlands Supplement Table 2.1: cropland drained boreal and temperate 7.9 (95% CI 6.5-9.4),
+os_crop_n2o,8.2,13,18,kg N2O-N/ha/yr,Drained organic soil under arable land,IPCC 2013 Wetlands Supplement Table 2.5: cropland drained 13 (8.2-18),
+os_grass_co2,5.0,6.1,7.3,t CO2-C/ha/yr,"Drained organic soil under grassland, urban land (closest category) and urban green",IPCC 2013 Wetlands Supplement Table 2.1: grassland deep-drained nutrient-rich temperate 6.1 (5.0-7.3); settlements use the closest land use,
+os_grass_n2o,4.9,8.2,11,kg N2O-N/ha/yr,As above,IPCC 2013 Wetlands Supplement Table 2.5: grassland deep-drained nutrient-rich temperate 8.2 (4.9-11),
+os_grass_ch4,2.4,16,29,kg CH4/ha/yr,As above,IPCC 2013 Wetlands Supplement Table 2.3: grassland deep-drained nutrient-rich temperate 16 (2.4-29),
+os_ditch_ch4,16.75,58.25,99.75,kg CH4/ha/yr,Drained organic soil under arable land and grassland,IPCC 2013 Wetlands Supplement Table 2.4: ditch EF 1165 (335-1995) kg CH4/ha of ditch x Fracditch 0.05,
+os_forest_co2,2.0,2.6,3.3,t CO2-C/ha/yr,Drained organic soil under forest,IPCC 2013 Wetlands Supplement Table 2.1: forest land drained temperate 2.6 (2.0-3.3),
+os_forest_n2o,0,2.8,6.1,kg N2O-N/ha/yr,Drained organic soil under forest,IPCC 2013 Wetlands Supplement Table 2.5: forest land drained temperate 2.8 (-0.57 to 6.1; low end set to 0),
+os_forest_ch4,1.0,7.9,15.5,kg CH4/ha/yr,Drained organic soil under forest,IPCC 2013 Wetlands Supplement Tables 2.3 and 2.4: land 2.5 (-0.60 to 5.7; low end set to 0) + ditches 217 (41-393) x Fracditch 0.025,
+os_forest_drained_share,0.3,0.5,0.7,fraction,Forest on organic soil,Oskar 2021 (SLU MSc thesis): ditched plots correspond to about half of productive forest on organic soils in the NFI,Share of forest on organic soil treated as drained
+os_doc_drained,0.19,0.31,0.46,t CO2-C/ha/yr,All drained organic soil,IPCC 2013 Wetlands Supplement Table 2.2: temperate EF DOC drained 0.31 (0.19-0.46),Off-site CO2 from dissolved organic carbon
+os_rewet_co2,-0.71,0.50,1.71,t CO2-C/ha/yr,Rewetted or wet organic soil (wetlands),IPCC 2013 Wetlands Supplement Table 3.1: temperate nutrient-rich rewetted 0.50 (-0.71 to 1.71),
+os_rewet_ch4,0,216,856,kg CH4-C/ha/yr,Rewetted or wet organic soil (wetlands),IPCC 2013 Wetlands Supplement Table 3.3: temperate nutrient-rich rewetted 216 (0-856),Converted with 16/12
+os_rewet_doc,0.14,0.24,0.36,t CO2-C/ha/yr,Rewetted or wet organic soil (wetlands),IPCC 2013 Wetlands Supplement Table 3.2: temperate rewetted 0.24 (0.14-0.36),N2O from rewetted soils is negligible at Tier 1 (Wetlands Supplement Ch 3)
+wet_mineral_ch4,127,235,343,kg CH4/ha/yr,Wetland on mineral soil,IPCC 2013 Wetlands Supplement Table 5.4: temperate rewetted/created inland wetland mineral soils 235 (+/-108),
+gwp_ch4_ar5,28,28,28,kg CO2e/kg,All CH4,IPCC AR5 WG1 Ch 8: GWP100 CH4 28 (without climate-carbon feedback),Default; matches national inventory reporting
+gwp_n2o_ar5,265,265,265,kg CO2e/kg,All N2O,IPCC AR5 WG1 Ch 8: GWP100 N2O 265,
+gwp_ch4_ar6,27.0,27.0,27.0,kg CO2e/kg,All CH4 (option),IPCC AR6 WG1 Ch 7: GWP100 non-fossil CH4 27.0,
+gwp_n2o_ar6,273,273,273,kg CO2e/kg,All N2O (option),IPCC AR6 WG1 Ch 7: GWP100 N2O 273,
