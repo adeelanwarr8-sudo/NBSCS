@@ -12,6 +12,9 @@ from scenarios import Scenario
 GREEN_INK, ORANGE_INK, NEUTRAL_INK = "#1F6B52", "#B5541C", "#16211C"
 HEAT_COLORS = ["#FDF3EA", "#F7D3B5", "#EFA978", "#D9773F", "#A84A16"]
 RET_COLORS = ["#F1F5F4", "#CFE6E1", "#9CCBC2", "#5FA79A", "#2C7A6C"]
+POP_BINS = [(0, 1, "No residents", "#F2F2EE"), (1, 10, "1–10 per ha", "#E4E1F0"),
+            (10, 50, "10–50", "#C3BCE0"), (50, 150, "50–150", "#9A8DCB"),
+            (150, 300, "150–300", "#6E5BAF"), (300, 1e9, "300+", "#45317F")]
 FARM_COLORS = {0: ("Not farmland", "#E3E6E2"), 1: ("Class 1 (top)", "#7A4E1D"),
                2: ("Class 2", "#B9874A"), 3: ("Class 3", "#E3C68F")}
 
@@ -112,6 +115,8 @@ def legend_html(layer: str) -> str:
         items = [SOILS[k] for k in SOILS]
     elif layer == "Farmland (field blocks)":
         items = [FARM_BLOCKS[k] for k in (1, 2, 3, 4, 0)]
+    elif layer == "Residents":
+        items = [(name, col) for _, _, name, col in POP_BINS]
     else:
         items = [FARM_COLORS[i] for i in (1, 2, 3, 0)]
     parts = [f'<span><span class="sw" style="background:{c}"></span>{html.escape(n)}</span>' for n, c in items]
@@ -318,6 +323,15 @@ def grid_overlay_png(grid, sc, layer: str, swipe_pct: int, outline: bool, roofs:
     elif layer == "Soil type":  # the soil does not change between baseline and scenario
         for code, (_, col) in SOILS.items():
             rgba[grid.soil == code, :3] = _hex_rgb(col)
+    elif layer == "Residents":
+        from scenarios import RESIDENTS_PER_CELL
+        new = np.zeros(grid.cls.shape)
+        new[(sc.cls == 1) & (grid.cls == 2)] = RESIDENTS_PER_CELL  # infill: low-density to dense
+        new[sc.edge_mask] = RESIDENTS_PER_CELL
+        p = grid.pop["pop_total"] + np.where(show_scen, new, 0)
+        for lo, hi, _, col in POP_BINS:
+            rgba[(p >= lo) & (p < hi), :3] = _hex_rgb(col)
+        rgba[p < 1, :3] = _hex_rgb(POP_BINS[0][3])
     elif layer == "Farmland (field blocks)":
         f = np.where(show_scen, farm_block_layer(grid, sc.cls), grid.farm)
         for code, (_, col) in FARM_BLOCKS.items():

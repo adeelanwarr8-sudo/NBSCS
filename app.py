@@ -211,9 +211,11 @@ with tab_map:
         with left:
             c1, c2, c3 = st.columns([1.3, 1, 1])
             farm_layer = "Farmland (field blocks)" if grid.farm is not None else "Farmland quality"
-            layers = ["Land cover", "Soil type", "Heat mitigation (HMI)", "Nutrient retention", farm_layer]
+            layers = ["Land cover", "Residents", "Soil type", "Heat mitigation (HMI)", "Nutrient retention", farm_layer]
             if grid.soil is None:
                 layers.remove("Soil type")
+            if grid.pop is None:
+                layers.remove("Residents")
             layer = c1.selectbox("Layer", layers)
             basemap = c2.radio("Basemap", ["Map", "Satellite"], index=1, horizontal=True, key="basemap")
             outline = c3.checkbox("Outline changed cells", value=True)
@@ -231,8 +233,14 @@ with tab_map:
             soil_credit = " Soil: SGU soil-type map (CC0)." if grid.soil is not None else ""
             if grid.farm is not None:
                 soil_credit += " Farmland: Jordbruksverket field blocks."
+            if grid.pop is not None:
+                soil_credit += " Population: SCB statistik på rutor 2025."
             st.caption(f"{credit}. Land cover: NMD2023 v2.1, Naturvårdsverket (CC0).{soil_credit} "
                        "Boundaries: Kommungränser Sverige, SCB urban areas, Naturvårdsverket.")
+            if layer == "Residents":
+                st.caption(f"{grid.pop['pop_total'][grid.mask].sum():,.0f} residents in the study area (SCB, "
+                           "31 December 2025), spread from 1 km squares to 100 m cells by building share. "
+                           "In the scenario, new homes add residents to the cells built on.")
             if layer == "Farmland (field blocks)":
                 st.caption("Jordbruksverket field blocks, 2025. In the scenario, farmland built on or turned into "
                            "wetland is shown as no longer farmland. Quality classes are not yet loaded.")
@@ -474,7 +482,9 @@ with tab_method:
             ["Land surface temperature", "Landsat 8/9 Collection 2", "30 m", "Open"],
             ["Air temperature, evapotranspiration", "SMHI stations; ERA5-Land", "Station; 9 km", "Open"],
             ["Elevation and catchments", "Lantmäteriet elevation model; SMHI sub-catchments", "[CONFIRM]", "[CONFIRM]"],
-            ["Population", "SCB population grid", "[CONFIRM]", "[CONFIRM]"],
+            ["Population (total, by sex, by five-year age group)", "SCB statistik på rutor, 31 December 2025",
+             "1 km squares spread to 100 m by building share; border squares scaled by area inside the municipality"
+             if grid.pop is not None else f"Not yet loaded for {study.municipality}", "Open data (SCB)"],
             ["Car travel", "Trafikanalys vehicle mileage; national travel survey", "Municipality", "Open"],
         ], columns=["Layer", "Source", "Resolution", "Licence"]), hide_index=True, width="stretch")
     with m_right:
@@ -492,6 +502,7 @@ with tab_method:
         ["Change in carbon stock", "Four carbon pools per land-cover class; matches the InVEST Carbon model", "Exact", "Swedish inventory values, else IPCC Tier 1"],
         ["Avoided transport emissions", "New residents × car km by density and station distance × fleet emission factor", "Exact (proxy)", "Compared with housing the same residents at the town edge"],
         ["Air temperature, residents in hottest cells", "InVEST Urban Cooling, calibrated on Landsat and SMHI data", "Emulated", "Air temperature on a hot summer day"],
+        ["Residents in hottest 10% of cells (now)", "Change in residents living in the 10% hottest populated cells (baseline threshold); new homes add residents", "Placeholder", "Heat index from land cover with 200 m neighbourhood cooling; also reported for children 0–4, aged 65+ and 80+, and women"],
         ["N and P export", "InVEST Nutrient Delivery Ratio", "Emulated", "Swedish leaching coefficients; relative change"],
         ["Arable land lost, quality-weighted", "Converted hectares × weight by arable-land class", "Exact", "Class 1 = 1.0, class 2 = 0.7, class 3 = 0.4"],
         ["Greenfield land take", "Hectares of non-built land converted to built-up", "Exact", "Wetland conversion reported separately"],

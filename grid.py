@@ -45,6 +45,10 @@ SOILS = {
 }
 WET_SUITABLE_SOILS = (1, 2, 3, 4)  # peat, gyttja, clay and silt, alluvial sediment
 
+# Residents per cell from SCB's 1 km population grid (nbs_pipeline add_population.py).
+POP_GROUPS = {"pop_total": "All residents", "pop_0_4": "Children 0–4", "pop_65plus": "Aged 65+",
+              "pop_80plus": "Aged 80+", "pop_women": "Women"}
+
 # Farmland from Jordbruksverket's field blocks (nbs_pipeline/add_farmland.py); 0 = not farmland.
 FARM_BLOCKS = {
     0: ("Not farmland", "#E3E6E2"),
@@ -80,6 +84,7 @@ class Grid:
     farm: np.ndarray | None = None          # main field-block group per cell (FARM_BLOCKS); None = not loaded
     farm_arable: np.ndarray | None = None   # share of the cell in arable blocks, 0-1
     farm_pasture: np.ndarray | None = None  # share of the cell in pasture blocks, 0-1
+    pop: dict | None = None                 # residents per cell by group (POP_GROUPS); None = not loaded
 
     @property
     def mask(self) -> np.ndarray:
@@ -159,9 +164,18 @@ def load_real_grid(parquet_path, area_geom_3006, infill_radius: float = 12.0) ->
         farm_pasture = np.zeros((nr, nc))
         farm_pasture[rr, cc] = sub["farm_pasture"].to_numpy() / 100
         source += " and Jordbruksverket field blocks"
+    pop = None
+    if "pop_total" in sub.columns:
+        pop = {}
+        for key in POP_GROUPS:
+            a = np.zeros((nr, nc))
+            a[rr, cc] = sub[key].to_numpy()
+            pop[key] = a
+        source += " and SCB population 2025"
     return Grid(cls=cls, quality=None, d_centre=d_centre, d_river=arr("d_water_m", 1e9, 100),
                 d_station=d_centre, noise=_noise(c_abs, r_abs), real=True,
                 d_built=arr("d_built_m", 1e9, 100), canopy=arr("canopy_pct", np.nan),
                 x0=float(x_left), y0=float(y_top), source=source,
                 infill_radius=infill_radius, soil=soil, organic=organic,
-                soil_maptype=maptype, farm=farm, farm_arable=farm_arable, farm_pasture=farm_pasture)
+                soil_maptype=maptype, farm=farm, farm_arable=farm_arable, farm_pasture=farm_pasture,
+                pop=pop)

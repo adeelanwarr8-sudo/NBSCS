@@ -11,7 +11,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from grid import ARABLE, CANOPY, DENSE, FOREST, GRASS, GREEN, IND, LOW, WATER, WET, Grid
-from scenarios import Levers, Scenario
+from scenarios import RESIDENTS_PER_CELL, Levers, Scenario
 
 # Training range of the surrogate (Section 9.2). Outside it, the app warns.
 TRAINING_RANGE = {"canopy": 30, "wetland_ha": 120, "roofs": 50}
@@ -61,6 +61,9 @@ def compute_kpis(grid: Grid, sc: Scenario, lv: Levers, acc: Accounting) -> list[
     urban_cells = max(int(np.isin(grid.cls, (DENSE, LOW, IND, GREEN, CANOPY)).sum()), 1)
     cool = -(n_can / urban_cells * 1.5 + lv.roofs * 0.004 + n_wet / max(int(grid.mask.sum()), 1) * 0.3)
     hot = -(n_can * 15 + lv.roofs * 12)
+    hot_note = ""
+    if grid.pop is not None:
+        hot, hot_note = heat_exposure(grid, sc, lv)
     n_exp = -n_wet * 35.0
     p_exp = phosphorus_export(sc)
 
@@ -91,7 +94,8 @@ def compute_kpis(grid: Grid, sc: Scenario, lv: Levers, acc: Accounting) -> list[
         k("stock", "Change in carbon stock", stock, 0.75, 1.3, "tCO₂e, total", "Carbon", "Exact", False),
         k("avoided", "Avoided transport emissions", avoided, 0.6, 1.4, "tCO₂e per year (proxy)", "Transport", "Exact", False),
         k("cool", "Hot-day air temperature", cool, 0.6, 1.3, "°C, study-area mean", "Urban Cooling", "Emulated", True, 2),
-        k("hot", "Residents in hottest 10% of cells", hot, 0.7, 1.2, "persons", "Urban Cooling", "Emulated", True),
+        k("hot", "Residents in hottest 10% of cells", hot, 0.7, 1.2, "persons", "Urban Cooling", "Emulated", True,
+          note=hot_note),
         k("nexp", "N export to receiving waters", n_exp, 0.5, 1.5, "kg N per year", "NDR", "Emulated", True,
           note=f"P: {fmt(p_exp)} kg per year"),
         k("qloss", "Arable land lost, quality-weighted", q_loss, 1.0, 1.0, f"weighted ha ({n_edge} ha actual)",
@@ -121,6 +125,63 @@ def fmt(v: float, decimals: int = 0) -> str:
         return "0"
     sign = "−" if v < 0 else "+"
     return f"{sign}{abs(v):,.{decimals}f}"
+
+
+# ---------- heat exposure ----------
+
+def _local_mean(v: np.ndarray, valid: np.ndarray, r: int = 2) -> np.ndarray:
+    """Mean of valid cells within r cells (a (2r+1) x (2r+1) window), for neighbourhood cooling."""
+    x = np.where(valid, v, 0.0)
+    w = valid.astype(float)
+    pad = lambda a: np.pad(a, r)
+    cs = lambda a: pad(a).cumsum(0).cumsum(1)
+    def box(a):
+        c = np.pad(cs(a), ((1, 0), (1, 0)))
+        n = 2 * r + 1
+        return c[n:, n:] - c[:-n, n:] - c[n:, :-n] + c[:-n, :-n]
+    return box(x) / np.maximum(box(w), 1e-9)
+
+
+def heat_index(grid: Grid, cls: np.ndarray, roofs: int) -> np.ndarray:
+    """Cell heat index used for exposure: half the cell itself, half its surroundings within about 200 m,
+    so trees and wetlands also cool neighbouring homes. A placeholder until Landsat and InVEST arrive."""
+    # Class value plus small cell-to-cell variation, without the 0-1 cap of the map layer (the cap creates
+    # ties at the threshold). Green roofs cool the street below only slightly: about 0.3 °C at 100% of
+    # roofs, against roughly 6 °C between dense blocks and forest, hence 0.0005 per % of roofs.
+    v = np.array([HEAT.get(int(c), np.nan) for c in cls.ravel()], dtype=float).reshape(cls.shape)
+    v = v + grid.noise * 0.08 - np.where(np.isin(cls, (DENSE, IND)), roofs * 0.0005, 0)
+    valid = grid.mask & ~np.isnan(v)
+    return np.where(valid, 0.5 * np.nan_to_num(v) + 0.5 * _local_mean(np.nan_to_num(v), valid), np.nan)
+
+
+def heat_exposure(grid: Grid, sc: Scenario, lv: Levers) -> tuple[float, str]:
+    """Change in residents living in the hottest 10% of populated cells (threshold fixed at baseline).
+
+    New residents (infill and edge growth) are added to their cells and given the study area's mix of
+    age and sex. Returns the change in all residents and a note with the vulnerable groups."""
+    base = heat_index(grid, grid.cls, 0)
+    scen = heat_index(grid, sc.cls, lv.roofs)
+    total = grid.pop["pop_total"]
+    populated = (total > 0) & ~np.isnan(base)
+    if not populated.any():
+        return 0.0, "No residents in the study area"
+    thr = np.percentile(base[populated], 90)
+    new = np.zeros_like(total)
+    new[(sc.cls == DENSE) & (grid.cls == LOW)] = RESIDENTS_PER_CELL
+    new[sc.edge_mask] = RESIDENTS_PER_CELL
+    hot_b = np.nan_to_num(base) >= thr
+    hot_s = np.nan_to_num(scen) >= thr
+    out = {}
+    all_res = total[grid.mask].sum()
+    for key in ("pop_total", "pop_0_4", "pop_65plus", "pop_80plus", "pop_women"):
+        p = grid.pop[key]
+        share = p[grid.mask].sum() / all_res if all_res > 0 else 0
+        out[key] = float(((p + new * share) * hot_s).sum() - (p * hot_b).sum())
+    exposed = float((total * hot_b).sum())
+    note = (f"Of the change: children 0–4 {fmt(out['pop_0_4'])}, aged 65+ {fmt(out['pop_65plus'])}, "
+            f"aged 80+ {fmt(out['pop_80plus'])}, women {fmt(out['pop_women'])}. "
+            f"Baseline: {exposed:,.0f} residents in these cells. Heat index is a placeholder until Landsat and InVEST")
+    return out["pop_total"], note
 
 
 # ---------- map layers ----------

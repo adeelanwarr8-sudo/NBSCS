@@ -34,4 +34,12 @@ python add_farmland.py grid_kristianstad.parquet K_Jordbruksblock.gpkg
 
 Input: Jordbruksverket field blocks (jordbruksblock), clipped to the municipality. Output: the share (%) of each cell in arable blocks (`farm_arable`: Åker and both Åkermark types), pasture (`farm_pasture`: Bete), wetland blocks (`farm_wetland`) and other block land (`farm_other`), and the main group (`farm_main`, where blocks cover at least half the cell).
 
-Data: NMD2023 v2.1 and NMD2023 object height/cover v1.0, Naturvårdsverket, CC0. Jordarter 1:25 000–1:100 000, SGU, CC0. Jordbruksblock 2025, Jordbruksverket.
+## Add the population
+
+```bash
+python add_population.py grid_stockholm.parquet S_BEFOLKNING2025.gpkg aoi_stockholm_municipality.geojson
+```
+
+Input: SCB statistik på rutor (1 km squares, SWEREF 99 TM), with total, sex and five-year age groups, and the municipal boundary. Each square's residents are spread over its 100 m cells by building share (dense and low-density built-up cells count fully, other cells at 10%). Border squares are scaled by the share of their area inside the municipality, because they also count residents of the neighbouring municipality: for Stockholm this gives 989,489 against SCB's municipal total of 999,239 (31 December 2025). Output columns: `pop_total`, `pop_women`, `pop_men`, `pop_0_4`, `pop_65plus`, `pop_80plus` (residents per cell). The age and sex mix is assumed even within each square.
+
+Data: NMD2023 v2.1 and NMD2023 object height/cover v1.0, Naturvårdsverket, CC0. Jordarter 1:25 000–1:100 000, SGU, CC0. Jordbruksblock 2025, Jordbruksverket. Statistik på rutor 2025, SCB.
