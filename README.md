@@ -31,7 +31,7 @@ All files sit in one flat folder.
 | `aoi_kristianstad_municipality.geojson` | Kristianstad municipality boundary (detailed, Kommungränser Sverige; 1,832 km² including sea), used to check custom areas |
 | `aoi_kristianstad_core.geojson` | Kristianstad preset (core): SCB urban area + 2 km buffer, united with the Helge å Ramsar site, clipped to the municipality; 180 km² |
 | `grid_kristianstad.parquet` | Real 100 m grid for all of Kristianstad municipality (183,231 cells, of which 58,286 water, mostly sea), built from NMD2023 v2.1 by `nbs_pipeline/build_grid.py`, with SGU soil type added by `nbs_pipeline/add_soil.py` |
-| `grid_stockholm.parquet` | Real 100 m grid for Stockholm municipality (21,663 cells), built the same way |
+| `grid_stockholm.parquet` | Real 100 m grid for Stockholm municipality (21,663 cells), built the same way, with SGU soil type |
 | `make_kristianstad_core.py` | Rebuilds the core from the SCB urban-area and Naturvårdsverket Ramsar files (not stored in the repository) |
 | `grid.py` | Synthetic 100 m analysis grid for the Kristianstad preset; class codes and colours (design doc §5) |
 | `scenarios.py` | Rule-based scenario generator: infill, edge growth with fixed housing demand, canopy, wetlands (§5.3) |
@@ -55,7 +55,7 @@ Municipal boundaries: Kommungränser Sverige. Urban-area boundary: SCB. Ramsar s
 
 ## What works
 
-- **Map and impacts:** the real grid on an OpenStreetMap or satellite basemap with an opacity control; five map layers (land cover, soil type where the soil map is loaded, heat mitigation, nutrient retention, farmland quality), a swipe slider between baseline and scenario, changed-cell outlines and cell hover details.
+- **Map and impacts:** the real grid on an OpenStreetMap or satellite basemap with an opacity control; five map layers (land cover, soil type, heat mitigation, nutrient retention, farmland quality), a swipe slider between baseline and scenario, changed-cell outlines and cell hover details.
 - **Eight results cards:** net carbon flux, change in carbon stock, avoided transport emissions, hot-day air temperature, residents in the hottest 10% of cells, N and P export, quality-weighted arable land lost and greenfield land take. Each card shows a range and is tagged Exact or Emulated.
 - **Warnings:** unhoused residents when infill and edge restriction cannot meet the housing target; out-of-range alert when levers exceed the surrogate's training range.
 - **Accounting settings:** period, GWP set and electric-car share change the results.
@@ -72,7 +72,7 @@ Municipal boundaries: Kommungränser Sverige. Urban-area boundary: SCB. Ramsar s
 | Coefficients in `kpis.py` | Carbon module with cited parameter tables, transport VKT model, farmland weights (§6, §8) |
 | Cooling and nutrient results | Surrogate trained on InVEST Urban Cooling and NDR runs (§7, §9) |
 | `optimiser.py` random search | NSGA-II (`pymoo`) on the surrogate (§9.5) |
-| Missing grid layers | Soil type for Stockholm; farmland quality, population, stations and land surface temperature (plan step 2) |
+| Missing grid layers | Farmland quality, population, stations and land surface temperature (plan step 2) |
 | Values marked [TBD] or [CONFIRM] | Validation results and licence checks (§11, §14) |
 
 Every placeholder is isolated in one module, so each can be swapped without touching `app.py`.
@@ -86,4 +86,4 @@ Every placeholder is isolated in one module, so each can be swapped without touc
 - tree-canopy cover, tree height and shrub cover from the NMD object height/cover layer;
 - distances to built-up cells, to water or wetland, and to the town centre.
 
-The infill lever sets the share of new housing built by densifying low-density blocks, nearest the centre first; the rest goes to the edge. Until further data arrives: the city or town centre stands in for stations (infill applies within 1.2 km in Kristianstad and 6 km in Stockholm), and arable-land quality is unweighted. Kristianstad also holds the SGU soil type (share of peat, gyttja, clay and silt, alluvium, sand and gravel, till, bedrock, fill, water and other soils per cell, the main soil group, an organic-soil flag and the SGU survey method); new wetlands are placed on wet soils first. Stockholm's soil map is not loaded yet. Rebuild the grid with `nbs_pipeline/build_grid.py`, then `nbs_pipeline/add_soil.py`.
+The infill lever sets the share of new housing built by densifying low-density blocks, nearest the centre first; the rest goes to the edge. Until further data arrives: the city or town centre stands in for stations (infill applies within 1.2 km in Kristianstad and 6 km in Stockholm), and arable-land quality is unweighted. Both grids also hold the SGU soil type (share of peat, gyttja, clay and silt, alluvium, sand and gravel, till, bedrock, fill, water and other soils per cell, the main soil group, an organic-soil flag and the SGU survey method); new wetlands are placed on wet soils first. Rebuild the grid with `nbs_pipeline/build_grid.py`, then `nbs_pipeline/add_soil.py`.
