@@ -312,7 +312,7 @@ def notes_html(notes: list[tuple[str, str]]) -> str:
 
 
 def selected_panel_html(carbon: float, heat: float, wet: float, trees: float, roofs: float, infill: float,
-                        land: float, budget: int, cost: float | None = None) -> str:
+                        land: float, budget: int) -> str:
     return (
         '<div class="card-title" style="font-size:18px">Selected placement</div>'
         '<div class="tiles">'
@@ -324,8 +324,7 @@ def selected_panel_html(carbon: float, heat: float, wet: float, trees: float, ro
         f'<li><span>Green roofs, flat roofs in the centre</span><b>{roofs:.0f} ha</b></li>'
         f'<li><span>Infill near the station</span><b>{infill:.0f}%</b></li>'
         f'<li><span>Land used</span><b>{land:.0f} of {budget} ha</b></li>'
-        + (f'<li><span>Construction cost (central)</span><b>{cost:,.0f} MSEK</b></li>' if cost is not None else "")
-        + '</ul>'
+        '</ul>'
         '<p class="small-note">Central values. Load it as a scenario to see ranges and test errors on the Map tab.</p>'
     )
 

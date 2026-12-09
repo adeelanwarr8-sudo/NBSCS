@@ -586,7 +586,6 @@ with tab_cmp:
 WEIGHT_KEYS = {"carbon": ("w_carbon", "Carbon", 40), "heat": ("w_heat", "Heat relief", 35),
                "nutrient": ("w_nutrient", "Nutrient retention", 15), "farmland": ("w_farmland", "Farmland protected", 10)}
 st.session_state.setdefault("opt_budget", 150)
-st.session_state.setdefault("opt_cost", 0)
 for _k, (_key, _lbl, _dflt) in WEIGHT_KEYS.items():
     st.session_state.setdefault(_key, _dflt)
 st.session_state.setdefault("opt_ver", 0)
@@ -594,9 +593,7 @@ st.session_state.setdefault("opt_ver", 0)
 
 def run_optimiser():
     weights = {k: st.session_state[key] for k, (key, _, _) in WEIGHT_KEYS.items()}
-    ceiling = float(st.session_state.get("opt_cost", 0) or 0)
-    df = search(grid, current_levers(), acc, int(st.session_state["opt_budget"]), weights,
-                cost_ceiling_msek=ceiling if ceiling > 0 else None)
+    df = search(grid, current_levers(), acc, int(st.session_state["opt_budget"]), weights)
     st.session_state["opt_df"] = df
     front = df[df["pareto"]].reset_index(drop=True)
     st.session_state["opt_sel"] = int(front["score"].idxmax()) if len(front) else 0
@@ -614,8 +611,6 @@ with tab_opt:
     with o_left, st.container(key="opt_left"):
         st.markdown('<div class="sec-label">Budget</div>', unsafe_allow_html=True)
         st.number_input("Land for NBS (ha)", 20, 400, step=10, key="opt_budget")
-        st.number_input("Cost ceiling (MSEK, 0 = none)", 0, 5000, step=10, key="opt_cost",
-                        help="Construction cost of canopy, green roofs and wetlands, from nbs_costs.csv")
         st.markdown('<div class="sec-label">Objective weights</div>', unsafe_allow_html=True)
         for _k, (key, lbl, _) in WEIGHT_KEYS.items():
             st.slider(lbl, 0, 100, key=key)
@@ -623,8 +618,8 @@ with tab_opt:
             with st.spinner("Running NSGA-II…"):
                 run_optimiser()
             st.rerun()
-        st.caption("NSGA-II (40 candidates × 6 generations) on the same engine as the map, with the InVEST "
-                   "surrogates for heat and nutrients.")
+        st.caption("NSGA-II (40 candidates × 6 generations) on the same engine as the map, with the same fast "
+                   "estimates for heat and nutrients.")
 
     df = st.session_state["opt_df"]
     front = df[df["pareto"]].reset_index(drop=True) if df is not None else None
@@ -641,7 +636,7 @@ with tab_opt:
 
     if front is None:
         with o_mid, st.container(key="opt_mid"):
-            st.info("Set the land budget, cost ceiling and weights, then press **Run optimiser** "
+            st.info("Set the land budget and weights, then press **Run optimiser** "
                     "(about 30 seconds).")
     elif front.empty:
         with o_mid, st.container(key="opt_mid"):
@@ -684,14 +679,12 @@ with tab_opt:
                                          zeroline=False, showline=True, linecolor="#9AA39E"))
             st.plotly_chart(fig, key=chart_key, on_select="rerun", selection_mode="points", width="stretch",
                             config={"displayModeBar": False})
-            st.caption(f"{len(df)} feasible placements within {st.session_state['opt_budget']} ha"
-                       + (f" and {st.session_state['opt_cost']} MSEK" if st.session_state.get("opt_cost") else "") + "; "
+            st.caption(f"{len(df)} feasible placements within {st.session_state['opt_budget']} ha; "
                        f"{len(front)} are Pareto-optimal. Showing {len(dom)} of {len(dom_all)} dominated placements.")
 
         with o_right, st.container(key="opt_right"):
             st.markdown(selected_panel_html(sel.carbon, sel.heat, sel.wetland_ha, sel.canopy_ha, sel.roof_ha,
-                                            sel.infill, sel.land_ha, int(st.session_state["opt_budget"]),
-                                            float(sel.cost_msek)),
+                                            sel.infill, sel.land_ha, int(st.session_state["opt_budget"])),
                         unsafe_allow_html=True)
 
             def load_selected(row=sel):
