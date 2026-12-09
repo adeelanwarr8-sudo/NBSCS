@@ -38,10 +38,6 @@ section[data-testid="stSidebar"] { background: #FFFFFF; border-right: 1px solid 
 .app-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-bottom: 4px; }
 .app-title { font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 24px; }
 .chip-warn { padding: 5px 10px; border-radius: 999px; background: #FBEFE6; color: #8A3D12; font-size: 12px; font-weight: 600; }
-.kpi-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.kpi { background: #FFFFFF; border: 1px solid #DDE1DC; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 3px; }
-.kpi .t { font-size: 12px; color: #3D4842; line-height: 1.3; min-height: 31px; }
-.kpi .v { font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 600; }
 .kpi .u, .kpi .r { font-size: 11.5px; color: #5B6560; }
 .kpi .tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .tag { padding: 2px 8px; border-radius: 999px; font-size: 11px; }
@@ -84,6 +80,58 @@ section[data-testid="stSidebar"] { background: #FFFFFF; border-right: 1px solid 
 .measures b { font-weight: 600; white-space: nowrap; }
 .foot-note { text-align: center; font-size: 12px !important; color: #5B6560; margin-top: 10px; }
 .small-note { font-size: 12px !important; color: #5B6560; line-height: 1.45; }
+/* ---------- layout v1.1: full-width map, results below ---------- */
+:root { --ink: #16211C; --ink2: #3D4842; --muted: #5B6560; --line: #DDE1DC; --soft: #EEF0ED; --green: #1F6B52; --card: #FFFFFF;
+        --shadow: 0 1px 2px rgba(22,33,28,.05), 0 4px 14px rgba(22,33,28,.05); }
+.block-container { padding-top: 2.6rem; padding-bottom: 3rem; max-width: 1560px; }
+/* header */
+.app-bar { padding: 6px 0 2px; }
+.app-title { font-size: 26px; letter-spacing: -.01em; }
+/* tabs */
+.stTabs [data-baseweb="tab-list"] { gap: 4px; border-bottom: 1px solid var(--line); }
+.stTabs [data-baseweb="tab"] { padding: 10px 16px; border-radius: 8px 8px 0 0; font-weight: 500; color: var(--ink2); }
+.stTabs [data-baseweb="tab"]:hover { background: var(--soft); color: var(--ink); }
+.stTabs [aria-selected="true"] { color: var(--green) !important; }
+.stTabs [data-baseweb="tab-highlight"] { background: var(--green); height: 3px; border-radius: 3px; }
+/* cards used as containers */
+.st-key-map_toolbar, .st-key-map_card, .st-key-engine_card {
+  background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); }
+.st-key-map_toolbar { padding: 14px 20px 6px; margin-top: 6px; }
+.st-key-map_card { padding: 18px 20px 14px; }
+.st-key-engine_card { padding: 18px 20px; }
+.st-key-map_card [data-testid="stPlotlyChart"] { border-radius: 10px; overflow: hidden; border: 1px solid var(--soft); }
+/* section headings between cards */
+.section-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 4px 16px;
+  margin: 26px 0 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.section-head .card-title { margin: 0; font-size: 22px; }
+.section-head .card-sub { margin: 0; color: var(--muted); }
+/* KPI cards: a responsive grid under the map */
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; margin: 4px 0 10px; }
+.kpi { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 16px 14px; display: flex;
+  flex-direction: column; gap: 4px; box-shadow: var(--shadow); transition: transform .12s ease, box-shadow .12s ease; }
+.kpi:hover { transform: translateY(-2px); box-shadow: 0 2px 4px rgba(22,33,28,.06), 0 10px 24px rgba(22,33,28,.08); }
+.kpi .t { font-size: 12.5px; font-weight: 600; color: var(--ink2); line-height: 1.3; min-height: 33px; }
+.kpi .v { font-family: 'Space Grotesk', sans-serif; font-size: 28px; font-weight: 600; line-height: 1.15; }
+.kpi .r { line-height: 1.4; }
+.kpi .tags { margin-top: auto; padding-top: 8px; }
+/* legend chips */
+.legend { margin-top: 8px; padding: 8px 4px 0; border-top: 1px solid var(--soft); }
+/* sidebar */
+section[data-testid="stSidebar"] h1, section[data-testid="stSidebar"] h2, section[data-testid="stSidebar"] h3 {
+  font-size: 19px !important; margin-top: 10px; }
+section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] { padding-top: 1.2rem; }
+/* buttons and inputs */
+.stButton > button, .stDownloadButton > button, [data-testid="stPopover"] button {
+  border-radius: 10px; border: 1px solid var(--line); font-weight: 500; transition: all .12s ease; }
+.stButton > button:hover, .stDownloadButton > button:hover { border-color: var(--green); color: var(--green); background: #F2F8F5; }
+.stButton > button[kind="primary"] { background: var(--green); border-color: var(--green); color: #fff; }
+[data-baseweb="select"] > div, [data-testid="stNumberInput"] input { border-radius: 10px !important; }
+[data-testid="stAlert"] { border-radius: 12px; }
+[data-testid="stDataFrame"] { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+@media (max-width: 900px) {
+  .kpi-grid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+  .st-key-map_toolbar, .st-key-map_card, .st-key-engine_card { padding: 12px; }
+}
 </style>
 """
 
@@ -427,13 +475,13 @@ def real_grid_map(grid, sc, layer: str, swipe_pct: int, outline: bool, roofs: in
     cfg = fig.layout.map.to_plotly_json()
     layers = list(cfg.get("layers", []))
     layers.append(dict(sourcetype="image", source=uri, coordinates=corners, below="traces", opacity=opacity))
-    # Fit the study area to the map frame (about 600 x 600 px).
+    # Fit the study area to the full-width map frame (about 1000 x 640 px).
     lons, lats = [c[0] for c in corners], [c[1] for c in corners]
     dlon = max(max(lons) - min(lons), 1e-4)
     mid = np.radians((max(lats) + min(lats)) / 2)
     dlat = max(max(lats) - min(lats), 1e-4) / np.cos(mid)
-    zoom = float(np.log2(min(600 * 360 / (512 * dlon), 560 * 360 / (512 * dlat)))) - 0.1
+    zoom = float(np.log2(min(1000 * 360 / (512 * dlon), 600 * 360 / (512 * dlat)))) - 0.1
     fig.update_layout(map=dict(layers=layers, zoom=zoom,
                                center=dict(lon=(max(lons) + min(lons)) / 2, lat=(max(lats) + min(lats)) / 2)),
-                      height=600)
+                      height=640)
     return fig

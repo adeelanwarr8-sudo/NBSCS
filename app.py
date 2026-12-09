@@ -235,14 +235,14 @@ def full_engine_panel(grid, study, lv, custom: bool):
     key = json.dumps(settings, sort_keys=True, default=str)
     jobs = st.session_state.setdefault("engine_jobs", {})
     job = jobs.get(key)
-    with st.expander("Full engine (InVEST)", expanded=bool(job)):
+    with st.container():
         if cfg is None:
             st.caption("Runs InVEST Urban Cooling and NDR on this scenario in about 5 minutes. Not connected: add a "
                        "GitHub token to the app's secrets (see engine_client.py).")
             st.button("Run full engine", disabled=True, width="stretch")
             return
         if job is None:
-            if st.button("Run full engine (about 5 min)", width="stretch"):
+            if st.button("Run full engine (about 5 min)", type="primary", width="stretch"):
                 try:
                     jobs[key] = {"job_id": engine_client.dispatch(cfg, settings), "result": None,
                                  "started": time.time()}
@@ -349,9 +349,8 @@ def soil_survey_text(g) -> str:
 # ---------------- tab 1: map and impacts ----------------
 with tab_map:
     if grid.real:
-        left, right = st.columns([1.75, 1], gap="large")
-        with left:
-            c1, c2, c3 = st.columns([1.3, 1, 1])
+        with st.container(key="map_toolbar"):
+            c1, c2, c3, c4, c5 = st.columns([1.35, 1.05, 1.15, 1.7, 0.9], gap="medium", vertical_alignment="center")
             farm_layer = "Farmland (field blocks)" if grid.farm is not None else "Farmland quality"
             layers = ["Land cover", "Residents", "Soil type", "Heat mitigation (HMI)", "Nutrient retention", farm_layer]
             if grid.farm is not None and grid.quality is not None:
@@ -369,15 +368,17 @@ with tab_map:
             basemap = c2.radio("Basemap", ["Map", "Satellite"], index=1, horizontal=True, key="basemap")
             outline = c3.checkbox("Outline changed cells", value=True)
             show_st = c3.checkbox("Show stations", value=grid.stations, disabled=not grid.stations)
-            s1, s2 = st.columns([3, 1])
-            swipe = s1.slider("Swipe: baseline on the left, scenario on the right", 0, 100, 50, step=2)
-            opacity = s2.slider("Grid opacity", 0.2, 1.0, 0.8, step=0.1)
-            st.markdown(f"#### {study.municipality} · {layer.lower()}")
-            st.caption(f"{int(grid.mask.sum()):,} cells of 100 m from {grid.source} · "
-                       f"{int(sc.changed.sum())} cells changed in this scenario")
-            draw = st.toggle("Draw a green corridor", key="draw_mode",
+            swipe = c4.slider("Swipe: baseline left, scenario right", 0, 100, 50, step=2)
+            opacity = c5.slider("Grid opacity", 0.2, 1.0, 0.8, step=0.1)
+        with st.container(key="map_card"):
+            t1, t2 = st.columns([3, 1], vertical_alignment="bottom")
+            t1.markdown(f'<div class="sec-label">Map</div><div class="card-title">{study.municipality} · {layer.lower()}</div>',
+                        unsafe_allow_html=True)
+            draw = t2.toggle("Draw a green corridor", key="draw_mode",
                              help="Use the lasso or box tool at the top right of the map to select cells; "
                                   "they become tree canopy (water and wetland cells are skipped).")
+            st.caption(f"{int(grid.mask.sum()):,} cells of 100 m from {grid.source} · "
+                       f"{int(sc.changed.sum())} cells changed in this scenario")
             fig_map = real_grid_map(grid, sc, layer, swipe, outline, lv.roofs, basemap, study,
                                     aoi.municipality(study.municipality), opacity,
                                     stations_for(study.municipality, study.geometry.wkb) if show_st else None,
@@ -400,39 +401,39 @@ with tab_map:
             else:
                 st.plotly_chart(fig_map, width="stretch", config={"displayModeBar": False, "scrollZoom": True})
             st.markdown(legend_html(layer), unsafe_allow_html=True)
-            credit = "Imagery: Esri World Imagery" if basemap == "Satellite" else "Basemap © OpenStreetMap contributors"
-            soil_credit = " Soil: SGU soil-type map (CC0)." if grid.soil is not None else ""
-            if grid.farm is not None:
-                soil_credit += " Farmland: Jordbruksverket field blocks."
-            if grid.pop is not None:
-                soil_credit += " Population: SCB statistik på rutor 2025."
-            if grid.stations:
-                soil_credit += " Stations: © OpenStreetMap contributors (ODbL)."
-            if grid.lst is not None:
-                soil_credit += " Surface temperature: Landsat 8–9, USGS/NASA."
-            if grid.fq_weight is not None:
-                soil_credit += " Farmland soils: DSMS 2025, SLU (CC-BY 4.0; Piikki & Söderström 2019)."
-            st.caption(f"{credit}. Land cover: NMD2023 v2.1, Naturvårdsverket (CC0).{soil_credit} "
-                       "Boundaries: Kommungränser Sverige, SCB urban areas, Naturvårdsverket.")
-            if layer == "Surface temperature (summer)":
-                st.caption("Median land surface temperature on clear June–August days, 2022–2026, Landsat 8 and 9 "
-                           "around midday. In the scenario, changed cells take the study area's average for their new "
-                           "land cover, and green roofs cool dense and industrial cells.")
-            if layer == "Farmland quality" and grid.fq_weight is not None:
-                st.caption("Soil-based indicator from SLU's digital soil map of arable land (DSMS 2025): High = loams and "
-                           "medium clays; Medium = sandy loams and other clays; Lower = sands, loamy sands, very heavy clays "
-                           "and organic soils. Not the official arable-land classification. Pixel values are uncertain; "
-                           "averages over many cells are more reliable.")
-            if layer == "Residents":
-                st.caption(f"{grid.pop['pop_total'][grid.mask].sum():,.0f} residents in the study area (SCB, "
-                           "31 December 2025), spread from 1 km squares to 100 m cells by building share. "
-                           "In the scenario, new homes add residents to the cells built on.")
-            if layer == "Farmland (field blocks)":
-                st.caption("Jordbruksverket field blocks, 2025. In the scenario, farmland built on or turned into "
-                           "wetland is shown as no longer farmland. Quality classes are not yet loaded.")
-            if layer == "Soil type":
-                st.caption("The soil map is the same in baseline and scenario; outlined cells show where the scenario "
-                           "builds or restores on each soil. New wetlands go on peat, gyttja, clay, silt or alluvium first.")
+        credit = "Imagery: Esri World Imagery" if basemap == "Satellite" else "Basemap © OpenStreetMap contributors"
+        soil_credit = " Soil: SGU soil-type map (CC0)." if grid.soil is not None else ""
+        if grid.farm is not None:
+            soil_credit += " Farmland: Jordbruksverket field blocks."
+        if grid.pop is not None:
+            soil_credit += " Population: SCB statistik på rutor 2025."
+        if grid.stations:
+            soil_credit += " Stations: © OpenStreetMap contributors (ODbL)."
+        if grid.lst is not None:
+            soil_credit += " Surface temperature: Landsat 8–9, USGS/NASA."
+        if grid.fq_weight is not None:
+            soil_credit += " Farmland soils: DSMS 2025, SLU (CC-BY 4.0; Piikki & Söderström 2019)."
+        st.caption(f"{credit}. Land cover: NMD2023 v2.1, Naturvårdsverket (CC0).{soil_credit} "
+                   "Boundaries: Kommungränser Sverige, SCB urban areas, Naturvårdsverket.")
+        if layer == "Surface temperature (summer)":
+            st.caption("Median land surface temperature on clear June–August days, 2022–2026, Landsat 8 and 9 "
+                       "around midday. In the scenario, changed cells take the study area's average for their new "
+                       "land cover, and green roofs cool dense and industrial cells.")
+        if layer == "Farmland quality" and grid.fq_weight is not None:
+            st.caption("Soil-based indicator from SLU's digital soil map of arable land (DSMS 2025): High = loams and "
+                       "medium clays; Medium = sandy loams and other clays; Lower = sands, loamy sands, very heavy clays "
+                       "and organic soils. Not the official arable-land classification. Pixel values are uncertain; "
+                       "averages over many cells are more reliable.")
+        if layer == "Residents":
+            st.caption(f"{grid.pop['pop_total'][grid.mask].sum():,.0f} residents in the study area (SCB, "
+                       "31 December 2025), spread from 1 km squares to 100 m cells by building share. "
+                       "In the scenario, new homes add residents to the cells built on.")
+        if layer == "Farmland (field blocks)":
+            st.caption("Jordbruksverket field blocks, 2025. In the scenario, farmland built on or turned into "
+                       "wetland is shown as no longer farmland. Quality classes are not yet loaded.")
+        if layer == "Soil type":
+            st.caption("The soil map is the same in baseline and scenario; outlined cells show where the scenario "
+                       "builds or restores on each soil. New wetlands go on peat, gyttja, clay, silt or alluvium first.")
     else:
         with st.expander(f"Study area · {study.municipality} · {study.area_km2:,.0f} km²", expanded=True):
             basemap = st.radio("Basemap", ["Map", "Satellite"], index=1, horizontal=True, key="basemap")
@@ -441,33 +442,41 @@ with tab_map:
             credit = ("Imagery: Esri World Imagery" if basemap == "Satellite" else "Basemap © OpenStreetMap contributors")
             st.caption(f"{credit}. Municipal boundaries: Kommungränser Sverige. NMD land cover for {study.municipality} is not loaded "
                        "yet, so the analysis grid below is synthetic demo data.")
-        left, right = st.columns([1.75, 1], gap="large")
-        with left:
-            c1, c2 = st.columns([1.3, 1])
+        with st.container(key="map_toolbar"):
+            c1, c2, c3 = st.columns([1.3, 1, 2], gap="medium", vertical_alignment="center")
             layer = c1.selectbox("Layer", ["Land cover", "Heat mitigation (HMI)", "Nutrient retention", "Farmland quality"])
             outline = c2.checkbox("Outline changed cells", value=True)
-            swipe = st.slider("Swipe: baseline on the left, scenario on the right", 0, 100, 50, step=2)
-            st.markdown(f"#### Demo grid · {layer.lower()}")
+            swipe = c3.slider("Swipe: baseline left, scenario right", 0, 100, 50, step=2)
+        with st.container(key="map_card"):
+            st.markdown(f'<div class="sec-label">Map</div><div class="card-title">Demo grid · {layer.lower()}</div>',
+                        unsafe_allow_html=True)
             st.caption(f"100 m grid ({COLS} × {ROWS} cells, synthetic) · {int(sc.changed.sum())} cells changed in this scenario")
             st.plotly_chart(map_figure(grid, sc, layer, swipe, outline, lv.roofs), width="stretch",
                             config={"displayModeBar": False})
             st.markdown(legend_html(layer), unsafe_allow_html=True)
 
-    with right:
-        st.markdown("#### Impacts vs. baseline")
-        st.caption("Central value, with low to high range")
-        oor = out_of_range(lv, grid)
-        if oor:
-            st.warning("**Outside the surrogate's training range:** " + ", ".join(oor) +
-                       ". Emulated results may be unreliable; check them with the full engine below.")
-        full_engine_panel(grid, study, lv, area_choice == "Custom area")
-        if sc.unmet_residents > 0:
-            st.error(f"**{sc.unmet_residents:,} residents not housed.** Raise infill or relax the edge "
-                     f"restriction to meet the {lv.demand:,} target.")
-        st.markdown(kpi_cards(kpis), unsafe_allow_html=True)
-        st.markdown('<p class="small-note">Exact: computed live from parameter tables. Emulated: surrogate trained on '
-                    'InVEST runs, shown with its test error. Land conversions are counted once, in carbon.</p>',
+    # Impacts under the map, then the full engine under the cards.
+    st.markdown('<div class="section-head"><div><div class="sec-label">Results</div>'
+                '<div class="card-title">Impacts vs. baseline</div></div>'
+                '<div class="card-sub">Central value, with low to high range</div></div>', unsafe_allow_html=True)
+    oor = out_of_range(lv, grid)
+    if oor:
+        st.warning("**Outside the surrogate's training range:** " + ", ".join(oor) +
+                   ". Emulated results may be unreliable; check them with the full engine below.")
+    if sc.unmet_residents > 0:
+        st.error(f"**{sc.unmet_residents:,} residents not housed.** Raise infill or relax the edge "
+                 f"restriction to meet the {lv.demand:,} target.")
+    st.markdown(kpi_cards(kpis), unsafe_allow_html=True)
+    st.markdown('<p class="small-note">Exact: computed live from parameter tables. Emulated: surrogate trained on '
+                'InVEST runs, shown with its test error. Land conversions are counted once, in carbon.</p>',
+                unsafe_allow_html=True)
+    if grid.real:
+        st.markdown('<div class="section-head"><div><div class="sec-label">Check</div>'
+                    '<div class="card-title">Full engine (InVEST)</div></div>'
+                    '<div class="card-sub">Runs InVEST itself on this scenario to check the emulated results</div></div>',
                     unsafe_allow_html=True)
+        with st.container(key="engine_card"):
+            full_engine_panel(grid, study, lv, area_choice == "Custom area")
 
 # ---------------- tab 2: compare ----------------
 SHORT = {"flux": "carbon flux", "stock": "carbon stock", "avoided": "avoided car travel", "cool": "cooling",
