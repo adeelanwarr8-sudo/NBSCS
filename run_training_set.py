@@ -31,18 +31,20 @@ import scenario_lulc
 from grid import load_real_grid
 from scenarios import Levers, apply_levers
 
+DEMAND_RANGE = {"kristianstad": (0, 25000), "stockholm": (0, 150000)}  # as scenarios.DEMAND_MAX
 LEVER_RANGES = {"demand": (0, 12000), "infill": (0, 100), "restrict": (0, 100), "canopy": (0, 40),
                 "roofs": (0, 60), "wetland_ha": (0, 150)}
 INFILL_RADIUS = {"kristianstad": 12, "stockholm": 60}  # as app.REAL_GRIDS
 BASELINE = Levers(demand=0, infill=0, restrict=100, canopy=0, roofs=0, wetland_ha=0)
 
 
-def sample(n: int, seed: int) -> list[Levers]:
+def sample(n: int, seed: int, place: str | None = None) -> list[Levers]:
     from scipy.stats import qmc
-    u = qmc.LatinHypercube(d=len(LEVER_RANGES), seed=seed).random(n)
+    ranges = dict(LEVER_RANGES, **({"demand": DEMAND_RANGE[place]} if place in DEMAND_RANGE else {}))
+    u = qmc.LatinHypercube(d=len(ranges), seed=seed).random(n)
     out = [BASELINE]
     for row in u:
-        kw = {k: int(round(lo + v * (hi - lo))) for (k, (lo, hi)), v in zip(LEVER_RANGES.items(), row)}
+        kw = {k: int(round(lo + v * (hi - lo))) for (k, (lo, hi)), v in zip(ranges.items(), row)}
         out.append(Levers(**kw))
     return out
 
@@ -151,7 +153,7 @@ def main() -> None:
     tpath.write_text(json.dumps({str(k): v for k, v in templates.items()}, indent=1))
 
     settings = json.loads(invest_runs.COOLING_SETTINGS.read_text())
-    scenarios = sample(a.n, a.seed)
+    scenarios = sample(a.n, a.seed, a.place)
     (work / "scenarios.json").write_text(json.dumps([asdict(s) for s in scenarios], indent=1))
     for i, lv in enumerate(scenarios):
         dst = work / f"scen_{i:03d}.npz"

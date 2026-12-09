@@ -11,7 +11,11 @@ import numpy as np
 from grid import ARABLE, CANOPY, DENSE, GRASS, GREEN, IND, LOW, WATER, WET, WET_SUITABLE_SOILS, Grid
 
 RESIDENTS_PER_CELL = 120  # new residents housed per converted cell (illustrative)
-EDGE_CAPACITY_CELLS = 70  # edge cells available when growth is unrestricted
+EDGE_CAPACITY_CELLS = 70  # edge cells available on the demo grid when growth is unrestricted
+# Real grids: all farmland next to the built-up area (edge_candidates) is open when unrestricted.
+# New residents by 2040: upper limit (= surrogate training range) and default, per municipality.
+DEMAND_MAX = {"Stockholm": 150000, "Kristianstad": 25000}
+DEMAND_DEFAULT = {"Stockholm": 50000, "Kristianstad": 16000}
 
 
 @dataclass
@@ -79,8 +83,9 @@ def apply_levers(grid: Grid, lv: Levers) -> Scenario:
 
     # 2. The rest goes to the town edge, up to the cap set by the edge-growth restriction.
     remaining = max(0, demand_cells - n_infill)
-    cap = round(EDGE_CAPACITY_CELLS * (1 - lv.restrict / 100))
-    edge_taken = _take(cls, edge_candidates(grid), min(remaining, cap), LOW)
+    edge_cand = edge_candidates(grid)
+    cap = round((edge_cand.size if grid.real else EDGE_CAPACITY_CELLS) * (1 - lv.restrict / 100))
+    edge_taken = _take(cls, edge_cand, min(remaining, cap), LOW)
     n_edge = edge_taken.size
     unmet = (remaining - n_edge) * RESIDENTS_PER_CELL
 

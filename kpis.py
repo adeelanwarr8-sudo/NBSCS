@@ -15,7 +15,7 @@ import surrogate
 import farmland
 import transport
 from grid import ARABLE, CANOPY, DENSE, FOREST, GRASS, GREEN, IND, LOW, WATER, WET, Grid
-from scenarios import RESIDENTS_PER_CELL, Levers, Scenario
+from scenarios import DEMAND_MAX, RESIDENTS_PER_CELL, Levers, Scenario
 
 # Training range of the surrogate (Section 9.2). Outside it, the app warns.
 # Lever ranges sampled for the surrogates' training set (run_training_set.LEVER_RANGES).
@@ -179,6 +179,8 @@ def out_of_range(lv: Levers, grid: Grid | None = None) -> list[str]:
     the surrogates were not trained on."""
     msgs = []
     for key, (lo, hi) in TRAINING_RANGE.items():
+        if key == "demand" and grid is not None and getattr(grid, "place", None):
+            hi = DEMAND_MAX.get(grid.place.capitalize(), hi)
         v = getattr(lv, key)
         if v < lo or v > hi:
             msgs.append(f"{key} = {v} (trained {lo}–{hi})")

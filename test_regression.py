@@ -18,10 +18,10 @@ from scenarios import Levers, apply_levers
 
 REF = Path(__file__).with_name("regression_reference.json")
 CASES = {
-    "kristianstad_default": ("kristianstad", "aoi_kristianstad_core.geojson", 12, Levers()),
+    "kristianstad_default": ("kristianstad", "aoi_kristianstad_core.geojson", 12, Levers(demand=16000)),
     "kristianstad_green": ("kristianstad", "aoi_kristianstad_core.geojson", 12,
-                           Levers(infill=80, canopy=30, roofs=40, wetland_ha=120)),
-    "stockholm_default": ("stockholm", "aoi_stockholm_municipality.geojson", 60, Levers()),
+                           Levers(demand=16000, infill=80, canopy=30, roofs=40, wetland_ha=120)),
+    "stockholm_default": ("stockholm", "aoi_stockholm_municipality.geojson", 60, Levers(demand=50000)),
 }
 
 

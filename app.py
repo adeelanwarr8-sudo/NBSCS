@@ -26,7 +26,7 @@ import surrogate
 from grid import COLS, ROWS, build_kristianstad, load_real_grid
 from kpis import Accounting, compute_kpis, fmt, out_of_range
 from optimiser import search
-from scenarios import Levers, apply_levers
+from scenarios import DEMAND_DEFAULT, DEMAND_MAX, Levers, apply_levers
 from ui import (CSS, real_grid_map, map_features, study_area_map, compare_table_html, kpi_cards, legend_html, map_figure, notes_html, scenario_cards_html,
                 selected_panel_html)
 
@@ -106,7 +106,9 @@ def init_state():
     defaults = Levers()
     for k in LEVER_KEYS:
         st.session_state.setdefault(k, getattr(defaults, k))
-    st.session_state.setdefault("saved", [{"name": n, "levers": (asdict(lv) if lv else None)} for n, lv in PRESETS.items()])
+    # Preset scenarios leave out the number of residents, so they always use the current figure.
+    st.session_state.setdefault("saved", [{"name": n, "levers": ({k: v for k, v in asdict(lv).items() if k != "demand"}
+                                                                if lv else None)} for n, lv in PRESETS.items()])
     st.session_state.setdefault("opt_df", None)
     st.session_state.setdefault("period", 20)
     st.session_state.setdefault("gwp", "AR5")
@@ -175,7 +177,15 @@ with st.sidebar:
     else:
         study = get_preset(area_choice)
     st.caption(f"{study.municipality} · {study.area_km2:,.0f} km² · about {study.cells:,} cells")
-    st.number_input("New residents to house by 2040", min_value=0, max_value=12000, step=500, key="demand")
+    _city = study.municipality if study.municipality in DEMAND_MAX else "Kristianstad"
+    if st.session_state.get("demand_city") != _city:  # a new municipality starts from its planning figure
+        st.session_state["demand"] = DEMAND_DEFAULT[_city]
+        st.session_state["demand_city"] = _city
+    st.session_state["demand"] = min(int(st.session_state["demand"]), DEMAND_MAX[_city])
+    st.number_input("New residents to house by 2040", min_value=0, max_value=DEMAND_MAX[_city],
+                    step=1000 if _city == "Stockholm" else 500, key="demand",
+                    help=f"Up to {DEMAND_MAX[_city]:,} in {_city}. Starts at {DEMAND_DEFAULT[_city]:,}, about the "
+                         "growth the municipality plans for by 2040.")
 
     st.markdown("### Growth levers")
     st.slider("Infill share of new housing (%)", 0, 100, step=5, key="infill",
@@ -532,7 +542,7 @@ with tab_cmp:
     saved_list = st.session_state["saved"]
     results = []
     for s in saved_list:
-        lvs = Levers(**s["levers"]) if s["levers"] else None
+        lvs = Levers(**{"demand": int(st.session_state["demand"]), **s["levers"]}) if s["levers"] else None
         s_sc, s_k = evaluate(grid, lvs, acc)
         results.append((s, s_sc, s_k))
     names = [s["name"] for s, _, _ in results]
