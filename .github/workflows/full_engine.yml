@@ -42,7 +42,7 @@ jobs:
         run: |
           export PROJ_DATA=$CONDA_PREFIX/share/proj
           python run_scenario_job.py --settings "$SETTINGS" --inputs engine_inputs --out result.json
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v6
         with:
           name: result-${{ inputs.job_id }}
           path: result.json
