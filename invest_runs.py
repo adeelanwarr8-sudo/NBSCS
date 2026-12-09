@@ -189,7 +189,14 @@ def run_ndr(a) -> Path:
     ndr.execute(args)
     print("NDR finished:", out)
     summary = summarise_ndr(out, a.aoi)
-    (HERE / "ndr_baseline.json").write_text(json.dumps(summary, indent=2))
+    # One file for all study areas, keyed by the AOI file name (aoi_<place>_....geojson -> <place>).
+    place = Path(a.aoi).stem.split("_")[1] if Path(a.aoi).stem.startswith("aoi_") else Path(a.aoi).stem
+    path = HERE / "ndr_baseline.json"
+    allres = json.loads(path.read_text()) if path.exists() else {}
+    if "study_area" in allres:  # older single-area layout (Kristianstad)
+        allres = {"kristianstad": allres}
+    allres[place] = summary
+    path.write_text(json.dumps(allres, indent=2, ensure_ascii=False))
     print(json.dumps(summary["study_area"], indent=2))
     return out
 

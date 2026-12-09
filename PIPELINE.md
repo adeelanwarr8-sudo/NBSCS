@@ -166,7 +166,7 @@ python invest_runs.py ndr --nmd K_NMD2023bas_v2_1.tif --aoi aoi_kristianstad_cor
 
 Loads and retention are in `biophysical_ndr.csv`, all as measured leaching ("measured-runoff"): arable 30 kg N and 0.48 kg P per ha (SLU normal leaching), forest, mire and open land from the HaV/SMED typical concentrations × about 280 mm runoff, urban stormwater illustrative.
 
-`invest_runs.py ndr` clips the land cover to the DEM's extent, replaces the NaN pixels that Earth Engine leaves in its exports with an explicit nodata value (otherwise InVEST's pit filling floods the whole area and every export comes out empty), runs NDR (MFD flow, flow-accumulation threshold 1,000 cells) and writes the study-area totals to `ndr_baseline.json`. HydroBASINS polygons must be cut to the DEM extent and kept as (Multi)Polygons.
+`invest_runs.py ndr` clips the land cover to the DEM's extent, replaces the NaN pixels that Earth Engine leaves in its exports with an explicit nodata value (otherwise InVEST's pit filling floods the whole area and every export comes out empty), runs NDR (MFD flow, flow-accumulation threshold 1,000 cells) and writes the study-area totals and per-watershed results to `ndr_baseline.json`, one entry per study area (named from the AOI file). HydroBASINS polygons must be cut to the DEM extent and kept as (Multi)Polygons.
 
 Watersheds: SMHI SVAR 2022 sub-catchments (delavrinningsområden, from SMHI's WFS) are preferred; HydroBASINS level 12 also works. `invest_runs.py` reprojects them, cuts them to the DEM extent, keeps polygons only and numbers them.
 
@@ -177,7 +177,11 @@ Baseline result, Kristianstad core (16,507 ha, 30 m DEM, 45 SVAR sub-catchments,
 | Nitrogen (surface + subsurface) | 88 t per year | 5.3 kg |
 | Phosphorus (surface) | 0.72 t per year | 0.04 kg |
 
-Per sub-catchment results, with SMHI names, are in `ndr_baseline.json`; two of them end at monitoring stations (Vinnöån before Araslövssjön, 8.2 kg N per ha; Nymölla, 7.2 kg N per ha), which allows the comparison with measured loads.
+Stockholm municipality (13,794 ha of land, 27 SVAR sub-catchments, 10 s): nitrogen 17 t per year (1.3 kg per ha), phosphorus 0.66 t per year (0.05 kg per ha). Highest per ha: Igelbäcken (2.4 kg N). Sewage treatment plants and combined-sewer overflows are not in the model; NDR covers land-based losses only.
+
+Neither study area is validated against measurements yet: no monitoring station has its whole upstream catchment inside the modelled area. The cheaper check is SMHI's S-HYPE loads per SVAR sub-catchment (Vattenwebb, "Modelldata per område").
+
+Per sub-catchment results, with SMHI names, are in `ndr_baseline.json`; several are named after monitoring stations (Vinnöån, Nymölla), but those stations measure much larger upstream areas (199 and 352 km²) than the local sub-catchments.
 
 Nitrogen sits in the range expected for southern Swedish river basins once retention is taken out. Phosphorus looks low, probably because only surface transport is modelled and arable P retention is set high; to check against monitoring data before the surrogate is trained.
 

@@ -1,332 +1,540 @@
 {
-  "units": "kg per year; per-ha values are kg per ha per year",
-  "study_area": {
-    "n_total_export": {
-      "kg_per_year": 88098,
-      "kg_per_ha": 5.337,
-      "ha": 16507
+  "kristianstad": {
+    "units": "kg per year; per-ha values are kg per ha per year",
+    "study_area": {
+      "n_total_export": {
+        "kg_per_year": 88098,
+        "kg_per_ha": 5.337,
+        "ha": 16507
+      },
+      "p_surface_export": {
+        "kg_per_year": 719,
+        "kg_per_ha": 0.044,
+        "ha": 16507
+      }
     },
-    "p_surface_export": {
-      "kg_per_year": 719,
-      "kg_per_ha": 0.044,
-      "ha": 16507
-    }
+    "watersheds": [
+      {
+        "ws_id": 1,
+        "name": "Mynnar i Söndre å",
+        "km2": 21.3,
+        "n_total_export": 11996,
+        "p_surface_export": 105.2
+      },
+      {
+        "ws_id": 2,
+        "name": "Mynnar i Vinne å",
+        "km2": 6.5,
+        "n_total_export": 2125,
+        "p_surface_export": 17.5
+      },
+      {
+        "ws_id": 3,
+        "name": "Helge å",
+        "km2": 0.1,
+        "n_total_export": 0,
+        "p_surface_export": 0.0
+      },
+      {
+        "ws_id": 4,
+        "name": "Vid mätstation KÖPINGE",
+        "km2": 0.5,
+        "n_total_export": 567,
+        "p_surface_export": 4.8
+      },
+      {
+        "ws_id": 5,
+        "name": "Vid mätstation HALLAMÖLLA",
+        "km2": 0.8,
+        "n_total_export": 14,
+        "p_surface_export": 0.1
+      },
+      {
+        "ws_id": 6,
+        "name": "Landöbukten",
+        "km2": 20.9,
+        "n_total_export": 1791,
+        "p_surface_export": 15.3
+      },
+      {
+        "ws_id": 7,
+        "name": "Utloppet av Gummastorpasjön",
+        "km2": 4.2,
+        "n_total_export": 891,
+        "p_surface_export": 5.4
+      },
+      {
+        "ws_id": 8,
+        "name": "Utloppet av Råbelövssjön",
+        "km2": 51.5,
+        "n_total_export": 27448,
+        "p_surface_export": 235.8
+      },
+      {
+        "ws_id": 9,
+        "name": "Mynnar i Tostebergakusten",
+        "km2": 17.4,
+        "n_total_export": 11816,
+        "p_surface_export": 94.2
+      },
+      {
+        "ws_id": 10,
+        "name": "Tjörningabäcken",
+        "km2": 36.9,
+        "n_total_export": 18289,
+        "p_surface_export": 128.5
+      },
+      {
+        "ws_id": 11,
+        "name": "Ryabäcken",
+        "km2": 35.2,
+        "n_total_export": 18467,
+        "p_surface_export": 136.8
+      },
+      {
+        "ws_id": 12,
+        "name": "Linnekullabäcken",
+        "km2": 4.9,
+        "n_total_export": 1916,
+        "p_surface_export": 17.0
+      },
+      {
+        "ws_id": 13,
+        "name": "Klintabäcken",
+        "km2": 11.4,
+        "n_total_export": 3132,
+        "p_surface_export": 27.3
+      },
+      {
+        "ws_id": 14,
+        "name": "Tolebäcken",
+        "km2": 25.0,
+        "n_total_export": 14884,
+        "p_surface_export": 120.0
+      },
+      {
+        "ws_id": 15,
+        "name": "Mynnar i Söndre å",
+        "km2": 14.5,
+        "n_total_export": 5145,
+        "p_surface_export": 38.8
+      },
+      {
+        "ws_id": 16,
+        "name": "Mynnar i Söndre å",
+        "km2": 11.8,
+        "n_total_export": 4169,
+        "p_surface_export": 34.6
+      },
+      {
+        "ws_id": 17,
+        "name": "Kanalen",
+        "km2": 38.8,
+        "n_total_export": 20756,
+        "p_surface_export": 161.2
+      },
+      {
+        "ws_id": 18,
+        "name": "Iglegropen",
+        "km2": 53.8,
+        "n_total_export": 27108,
+        "p_surface_export": 214.3
+      },
+      {
+        "ws_id": 19,
+        "name": "Rännan",
+        "km2": 0.3,
+        "n_total_export": 5,
+        "p_surface_export": 0.0
+      },
+      {
+        "ws_id": 20,
+        "name": "Utloppet av Oppmannasjön",
+        "km2": 46.9,
+        "n_total_export": 12282,
+        "p_surface_export": 112.1
+      },
+      {
+        "ws_id": 21,
+        "name": "Råbelövskanalen",
+        "km2": 16.4,
+        "n_total_export": 12284,
+        "p_surface_export": 124.1
+      },
+      {
+        "ws_id": 22,
+        "name": "Söndre å",
+        "km2": 10.2,
+        "n_total_export": 6952,
+        "p_surface_export": 55.5
+      },
+      {
+        "ws_id": 23,
+        "name": "Mjöån",
+        "km2": 31.7,
+        "n_total_export": 21893,
+        "p_surface_export": 172.7
+      },
+      {
+        "ws_id": 24,
+        "name": "Mynnar i Ivösjön",
+        "km2": 0.2,
+        "n_total_export": 7,
+        "p_surface_export": 0.0
+      },
+      {
+        "ws_id": 25,
+        "name": "Vinne å",
+        "km2": 22.5,
+        "n_total_export": 16906,
+        "p_surface_export": 146.5
+      },
+      {
+        "ws_id": 26,
+        "name": "Vid mätstation Vinnöån. f inl. i Araslövssjön",
+        "km2": 61.4,
+        "n_total_export": 50426,
+        "p_surface_export": 451.7
+      },
+      {
+        "ws_id": 27,
+        "name": "Vramsån",
+        "km2": 10.4,
+        "n_total_export": 5609,
+        "p_surface_export": 45.3
+      },
+      {
+        "ws_id": 28,
+        "name": "Namn saknas",
+        "km2": 0.3,
+        "n_total_export": 150,
+        "p_surface_export": 0.9
+      },
+      {
+        "ws_id": 29,
+        "name": "Vid mätstation Bivarödsån. före utfl. i Helgeån",
+        "km2": 3.8,
+        "n_total_export": 72,
+        "p_surface_export": 0.6
+      },
+      {
+        "ws_id": 30,
+        "name": "Vid mätstation NYMÖLLA",
+        "km2": 47.7,
+        "n_total_export": 34361,
+        "p_surface_export": 277.1
+      },
+      {
+        "ws_id": 31,
+        "name": "Vid mätstation Vramsån, före utflöde i Helge å",
+        "km2": 15.2,
+        "n_total_export": 11335,
+        "p_surface_export": 85.9
+      },
+      {
+        "ws_id": 32,
+        "name": "Vramsån",
+        "km2": 5.7,
+        "n_total_export": 5316,
+        "p_surface_export": 38.4
+      },
+      {
+        "ws_id": 33,
+        "name": "Utloppet av Ivösjön",
+        "km2": 7.5,
+        "n_total_export": 3197,
+        "p_surface_export": 29.5
+      },
+      {
+        "ws_id": 34,
+        "name": "Vid mätstation Almaån. före utfl. i Helgeån",
+        "km2": 9.7,
+        "n_total_export": 4007,
+        "p_surface_export": 25.7
+      },
+      {
+        "ws_id": 35,
+        "name": "Namn saknas",
+        "km2": 1.6,
+        "n_total_export": 827,
+        "p_surface_export": 7.2
+      },
+      {
+        "ws_id": 36,
+        "name": "Vid mätstation TORSEBRO KRV",
+        "km2": 5.2,
+        "n_total_export": 3053,
+        "p_surface_export": 24.6
+      },
+      {
+        "ws_id": 37,
+        "name": "Helge å",
+        "km2": 25.1,
+        "n_total_export": 14167,
+        "p_surface_export": 120.9
+      },
+      {
+        "ws_id": 38,
+        "name": "Utloppet av Araslövssjön",
+        "km2": 8.8,
+        "n_total_export": 1035,
+        "p_surface_export": 7.2
+      },
+      {
+        "ws_id": 39,
+        "name": "Vid mätstation Helgeån vid Långebro",
+        "km2": 10.6,
+        "n_total_export": 4978,
+        "p_surface_export": 45.2
+      },
+      {
+        "ws_id": 40,
+        "name": "Mynnar i Hammarsjön",
+        "km2": 19.6,
+        "n_total_export": 10363,
+        "p_surface_export": 117.3
+      },
+      {
+        "ws_id": 41,
+        "name": "Utloppet av Hammarsjön",
+        "km2": 124.4,
+        "n_total_export": 65466,
+        "p_surface_export": 520.3
+      },
+      {
+        "ws_id": 42,
+        "name": "Vid mätstation Helgeån Hammarsjön",
+        "km2": 0.9,
+        "n_total_export": 1111,
+        "p_surface_export": 7.4
+      },
+      {
+        "ws_id": 43,
+        "name": "Graften",
+        "km2": 40.0,
+        "n_total_export": 25691,
+        "p_surface_export": 187.5
+      },
+      {
+        "ws_id": 44,
+        "name": "Graften",
+        "km2": 19.6,
+        "n_total_export": 12390,
+        "p_surface_export": 92.7
+      },
+      {
+        "ws_id": 45,
+        "name": "V Hanöbuktens kustvatten",
+        "km2": 39.7,
+        "n_total_export": 215,
+        "p_surface_export": 3.9
+      }
+    ]
   },
-  "watersheds": [
-    {
-      "ws_id": 1,
-      "name": "Mynnar i S\u00f6ndre \u00e5",
-      "km2": 21.3,
-      "n_total_export": 11996,
-      "p_surface_export": 105.2
+  "stockholm": {
+    "units": "kg per year; per-ha values are kg per ha per year",
+    "study_area": {
+      "n_total_export": {
+        "kg_per_year": 17457,
+        "kg_per_ha": 1.266,
+        "ha": 13794
+      },
+      "p_surface_export": {
+        "kg_per_year": 662,
+        "kg_per_ha": 0.048,
+        "ha": 13794
+      }
     },
-    {
-      "ws_id": 2,
-      "name": "Mynnar i Vinne \u00e5",
-      "km2": 6.5,
-      "n_total_export": 2125,
-      "p_surface_export": 17.5
-    },
-    {
-      "ws_id": 3,
-      "name": "Helge \u00e5",
-      "km2": 0.1,
-      "n_total_export": 0,
-      "p_surface_export": 0.0
-    },
-    {
-      "ws_id": 4,
-      "name": "Vid m\u00e4tstation K\u00d6PINGE",
-      "km2": 0.5,
-      "n_total_export": 567,
-      "p_surface_export": 4.8
-    },
-    {
-      "ws_id": 5,
-      "name": "Vid m\u00e4tstation HALLAM\u00d6LLA",
-      "km2": 0.8,
-      "n_total_export": 14,
-      "p_surface_export": 0.1
-    },
-    {
-      "ws_id": 6,
-      "name": "Land\u00f6bukten",
-      "km2": 20.9,
-      "n_total_export": 1791,
-      "p_surface_export": 15.3
-    },
-    {
-      "ws_id": 7,
-      "name": "Utloppet av Gummastorpasj\u00f6n",
-      "km2": 4.2,
-      "n_total_export": 891,
-      "p_surface_export": 5.4
-    },
-    {
-      "ws_id": 8,
-      "name": "Utloppet av R\u00e5bel\u00f6vssj\u00f6n",
-      "km2": 51.5,
-      "n_total_export": 27448,
-      "p_surface_export": 235.8
-    },
-    {
-      "ws_id": 9,
-      "name": "Mynnar i Tostebergakusten",
-      "km2": 17.4,
-      "n_total_export": 11816,
-      "p_surface_export": 94.2
-    },
-    {
-      "ws_id": 10,
-      "name": "Tj\u00f6rningab\u00e4cken",
-      "km2": 36.9,
-      "n_total_export": 18289,
-      "p_surface_export": 128.5
-    },
-    {
-      "ws_id": 11,
-      "name": "Ryab\u00e4cken",
-      "km2": 35.2,
-      "n_total_export": 18467,
-      "p_surface_export": 136.8
-    },
-    {
-      "ws_id": 12,
-      "name": "Linnekullab\u00e4cken",
-      "km2": 4.9,
-      "n_total_export": 1916,
-      "p_surface_export": 17.0
-    },
-    {
-      "ws_id": 13,
-      "name": "Klintab\u00e4cken",
-      "km2": 11.4,
-      "n_total_export": 3132,
-      "p_surface_export": 27.3
-    },
-    {
-      "ws_id": 14,
-      "name": "Toleb\u00e4cken",
-      "km2": 25.0,
-      "n_total_export": 14884,
-      "p_surface_export": 120.0
-    },
-    {
-      "ws_id": 15,
-      "name": "Mynnar i S\u00f6ndre \u00e5",
-      "km2": 14.5,
-      "n_total_export": 5145,
-      "p_surface_export": 38.8
-    },
-    {
-      "ws_id": 16,
-      "name": "Mynnar i S\u00f6ndre \u00e5",
-      "km2": 11.8,
-      "n_total_export": 4169,
-      "p_surface_export": 34.6
-    },
-    {
-      "ws_id": 17,
-      "name": "Kanalen",
-      "km2": 38.8,
-      "n_total_export": 20756,
-      "p_surface_export": 161.2
-    },
-    {
-      "ws_id": 18,
-      "name": "Iglegropen",
-      "km2": 53.8,
-      "n_total_export": 27108,
-      "p_surface_export": 214.3
-    },
-    {
-      "ws_id": 19,
-      "name": "R\u00e4nnan",
-      "km2": 0.3,
-      "n_total_export": 5,
-      "p_surface_export": 0.0
-    },
-    {
-      "ws_id": 20,
-      "name": "Utloppet av Oppmannasj\u00f6n",
-      "km2": 46.9,
-      "n_total_export": 12282,
-      "p_surface_export": 112.1
-    },
-    {
-      "ws_id": 21,
-      "name": "R\u00e5bel\u00f6vskanalen",
-      "km2": 16.4,
-      "n_total_export": 12284,
-      "p_surface_export": 124.1
-    },
-    {
-      "ws_id": 22,
-      "name": "S\u00f6ndre \u00e5",
-      "km2": 10.2,
-      "n_total_export": 6952,
-      "p_surface_export": 55.5
-    },
-    {
-      "ws_id": 23,
-      "name": "Mj\u00f6\u00e5n",
-      "km2": 31.7,
-      "n_total_export": 21893,
-      "p_surface_export": 172.7
-    },
-    {
-      "ws_id": 24,
-      "name": "Mynnar i Iv\u00f6sj\u00f6n",
-      "km2": 0.2,
-      "n_total_export": 7,
-      "p_surface_export": 0.0
-    },
-    {
-      "ws_id": 25,
-      "name": "Vinne \u00e5",
-      "km2": 22.5,
-      "n_total_export": 16906,
-      "p_surface_export": 146.5
-    },
-    {
-      "ws_id": 26,
-      "name": "Vid m\u00e4tstation Vinn\u00f6\u00e5n. f inl. i Arasl\u00f6vssj\u00f6n",
-      "km2": 61.4,
-      "n_total_export": 50426,
-      "p_surface_export": 451.7
-    },
-    {
-      "ws_id": 27,
-      "name": "Vrams\u00e5n",
-      "km2": 10.4,
-      "n_total_export": 5609,
-      "p_surface_export": 45.3
-    },
-    {
-      "ws_id": 28,
-      "name": "Namn saknas",
-      "km2": 0.3,
-      "n_total_export": 150,
-      "p_surface_export": 0.9
-    },
-    {
-      "ws_id": 29,
-      "name": "Vid m\u00e4tstation Bivar\u00f6ds\u00e5n. f\u00f6re utfl. i Helge\u00e5n",
-      "km2": 3.8,
-      "n_total_export": 72,
-      "p_surface_export": 0.6
-    },
-    {
-      "ws_id": 30,
-      "name": "Vid m\u00e4tstation NYM\u00d6LLA",
-      "km2": 47.7,
-      "n_total_export": 34361,
-      "p_surface_export": 277.1
-    },
-    {
-      "ws_id": 31,
-      "name": "Vid m\u00e4tstation Vrams\u00e5n, f\u00f6re utfl\u00f6de i Helge \u00e5",
-      "km2": 15.2,
-      "n_total_export": 11335,
-      "p_surface_export": 85.9
-    },
-    {
-      "ws_id": 32,
-      "name": "Vrams\u00e5n",
-      "km2": 5.7,
-      "n_total_export": 5316,
-      "p_surface_export": 38.4
-    },
-    {
-      "ws_id": 33,
-      "name": "Utloppet av Iv\u00f6sj\u00f6n",
-      "km2": 7.5,
-      "n_total_export": 3197,
-      "p_surface_export": 29.5
-    },
-    {
-      "ws_id": 34,
-      "name": "Vid m\u00e4tstation Alma\u00e5n. f\u00f6re utfl. i Helge\u00e5n",
-      "km2": 9.7,
-      "n_total_export": 4007,
-      "p_surface_export": 25.7
-    },
-    {
-      "ws_id": 35,
-      "name": "Namn saknas",
-      "km2": 1.6,
-      "n_total_export": 827,
-      "p_surface_export": 7.2
-    },
-    {
-      "ws_id": 36,
-      "name": "Vid m\u00e4tstation TORSEBRO KRV",
-      "km2": 5.2,
-      "n_total_export": 3053,
-      "p_surface_export": 24.6
-    },
-    {
-      "ws_id": 37,
-      "name": "Helge \u00e5",
-      "km2": 25.1,
-      "n_total_export": 14167,
-      "p_surface_export": 120.9
-    },
-    {
-      "ws_id": 38,
-      "name": "Utloppet av Arasl\u00f6vssj\u00f6n",
-      "km2": 8.8,
-      "n_total_export": 1035,
-      "p_surface_export": 7.2
-    },
-    {
-      "ws_id": 39,
-      "name": "Vid m\u00e4tstation Helge\u00e5n vid L\u00e5ngebro",
-      "km2": 10.6,
-      "n_total_export": 4978,
-      "p_surface_export": 45.2
-    },
-    {
-      "ws_id": 40,
-      "name": "Mynnar i Hammarsj\u00f6n",
-      "km2": 19.6,
-      "n_total_export": 10363,
-      "p_surface_export": 117.3
-    },
-    {
-      "ws_id": 41,
-      "name": "Utloppet av Hammarsj\u00f6n",
-      "km2": 124.4,
-      "n_total_export": 65466,
-      "p_surface_export": 520.3
-    },
-    {
-      "ws_id": 42,
-      "name": "Vid m\u00e4tstation Helge\u00e5n Hammarsj\u00f6n",
-      "km2": 0.9,
-      "n_total_export": 1111,
-      "p_surface_export": 7.4
-    },
-    {
-      "ws_id": 43,
-      "name": "Graften",
-      "km2": 40.0,
-      "n_total_export": 25691,
-      "p_surface_export": 187.5
-    },
-    {
-      "ws_id": 44,
-      "name": "Graften",
-      "km2": 19.6,
-      "n_total_export": 12390,
-      "p_surface_export": 92.7
-    },
-    {
-      "ws_id": 45,
-      "name": "V Han\u00f6buktens kustvatten",
-      "km2": 39.7,
-      "n_total_export": 215,
-      "p_surface_export": 3.9
-    }
-  ]
+    "watersheds": [
+      {
+        "ws_id": 1,
+        "name": "Brunnsviken",
+        "km2": 3.8,
+        "n_total_export": 24,
+        "p_surface_export": 1.0
+      },
+      {
+        "ws_id": 2,
+        "name": "Utloppet av Kyrksjön",
+        "km2": 2.9,
+        "n_total_export": 385,
+        "p_surface_export": 16.5
+      },
+      {
+        "ws_id": 3,
+        "name": "Utloppet av Judarn",
+        "km2": 2.4,
+        "n_total_export": 331,
+        "p_surface_export": 7.0
+      },
+      {
+        "ws_id": 4,
+        "name": "Mynnar i Mälaren",
+        "km2": 19.9,
+        "n_total_export": 2147,
+        "p_surface_export": 104.5
+      },
+      {
+        "ws_id": 5,
+        "name": "Utloppet av Trekanten",
+        "km2": 0.7,
+        "n_total_export": 56,
+        "p_surface_export": 2.0
+      },
+      {
+        "ws_id": 6,
+        "name": "Utloppet av Ältasjön",
+        "km2": 1.9,
+        "n_total_export": 115,
+        "p_surface_export": 2.4
+      },
+      {
+        "ws_id": 7,
+        "name": "Utloppet av Långsjön",
+        "km2": 1.2,
+        "n_total_export": 11,
+        "p_surface_export": 0.4
+      },
+      {
+        "ws_id": 8,
+        "name": "Utloppet av Flaten",
+        "km2": 6.6,
+        "n_total_export": 644,
+        "p_surface_export": 17.8
+      },
+      {
+        "ws_id": 9,
+        "name": "Bällstaån",
+        "km2": 18.9,
+        "n_total_export": 2332,
+        "p_surface_export": 86.3
+      },
+      {
+        "ws_id": 10,
+        "name": "Mynnar i Magelungen",
+        "km2": 17.4,
+        "n_total_export": 1763,
+        "p_surface_export": 65.5
+      },
+      {
+        "ws_id": 11,
+        "name": "Mynnar i Fatburen",
+        "km2": 0.1,
+        "n_total_export": 0,
+        "p_surface_export": 0.0
+      },
+      {
+        "ws_id": 12,
+        "name": "Igelbäcken",
+        "km2": 11.8,
+        "n_total_export": 2843,
+        "p_surface_export": 36.6
+      },
+      {
+        "ws_id": 13,
+        "name": "Utloppet av Söderbysjön",
+        "km2": 1.3,
+        "n_total_export": 56,
+        "p_surface_export": 1.8
+      },
+      {
+        "ws_id": 14,
+        "name": "Utloppet av Dammtorpssjön",
+        "km2": 0.0,
+        "n_total_export": 0,
+        "p_surface_export": 0.0
+      },
+      {
+        "ws_id": 15,
+        "name": "Utloppet av Sicklasjön",
+        "km2": 4.8,
+        "n_total_export": 356,
+        "p_surface_export": 10.4
+      },
+      {
+        "ws_id": 16,
+        "name": "Mälaren",
+        "km2": 17.3,
+        "n_total_export": 1959,
+        "p_surface_export": 110.9
+      },
+      {
+        "ws_id": 17,
+        "name": "Utloppet av Magelungen",
+        "km2": 6.4,
+        "n_total_export": 109,
+        "p_surface_export": 2.7
+      },
+      {
+        "ws_id": 18,
+        "name": "Edsån",
+        "km2": 0.7,
+        "n_total_export": 1,
+        "p_surface_export": 0.0
+      },
+      {
+        "ws_id": 19,
+        "name": "Mynnar i Drevviken",
+        "km2": 0.9,
+        "n_total_export": 14,
+        "p_surface_export": 0.8
+      },
+      {
+        "ws_id": 20,
+        "name": "Utloppet av Drevviken",
+        "km2": 12.7,
+        "n_total_export": 855,
+        "p_surface_export": 24.9
+      },
+      {
+        "ws_id": 21,
+        "name": "Mälaren",
+        "km2": 10.5,
+        "n_total_export": 40,
+        "p_surface_export": 2.0
+      },
+      {
+        "ws_id": 22,
+        "name": "Mälaren",
+        "km2": 4.6,
+        "n_total_export": 238,
+        "p_surface_export": 14.1
+      },
+      {
+        "ws_id": 23,
+        "name": "Mälaren",
+        "km2": 29.4,
+        "n_total_export": 1288,
+        "p_surface_export": 45.2
+      },
+      {
+        "ws_id": 24,
+        "name": "Mälaren",
+        "km2": 11.4,
+        "n_total_export": 516,
+        "p_surface_export": 37.9
+      },
+      {
+        "ws_id": 25,
+        "name": "Mynnar i Strömmen",
+        "km2": 0.1,
+        "n_total_export": 17,
+        "p_surface_export": 1.6
+      },
+      {
+        "ws_id": 26,
+        "name": "Strömmen",
+        "km2": 14.8,
+        "n_total_export": 916,
+        "p_surface_export": 58.3
+      },
+      {
+        "ws_id": 27,
+        "name": "Lilla Värtan",
+        "km2": 14.1,
+        "n_total_export": 440,
+        "p_surface_export": 11.6
+      }
+    ]
+  }
 }
