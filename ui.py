@@ -18,6 +18,12 @@ LST_BINS = [(-99, 20, "Below 20 °C", "#2C7BB6"), (20, 24, "20–24", "#ABD9E9")
 POP_BINS = [(0, 1, "No residents", "#F2F2EE"), (1, 10, "1–10 per ha", "#E4E1F0"),
             (10, 50, "10–50", "#C3BCE0"), (50, 150, "50–150", "#9A8DCB"),
             (150, 300, "150–300", "#6E5BAF"), (300, 1e9, "300+", "#45317F")]
+AIR_BINS = [(-99, 27.5, "Below 27.5 °C", "#4575B4"), (27.5, 27.75, "27.5–27.75", "#ABD9E9"),
+            (27.75, 28.0, "27.75–28.0", "#FFFFBF"), (28.0, 28.5, "28.0–28.5", "#FDAE61"),
+            (28.5, 99, "28.5 °C and above", "#D73027")]
+NEXP_BINS = [(-1, 1, "Below 1 kg N/ha", "#F7FCF5"), (1, 5, "1–5", "#C7E9C0"), (5, 10, "5–10", "#74C476"),
+             (10, 20, "10–20", "#31A354"), (20, 1e9, "20 kg N/ha and above", "#00441B")]
+SURROGATE_LAYERS = ("Air temperature, hot day", "Nitrogen export")
 FARM_COLORS = {0: ("Not farmland", "#E3E6E2"), 1: ("High (class 1)", "#7A4E1D"),
                2: ("Medium (class 2)", "#B9874A"), 3: ("Lower (class 3)", "#E3C68F")}
 
@@ -82,7 +88,7 @@ section[data-testid="stSidebar"] { background: #FFFFFF; border-right: 1px solid 
 """
 
 
-def kpi_cards(kpis: list[Kpi], emulated_error: str = "[TBD]") -> str:
+def kpi_cards(kpis: list[Kpi], emulated_error: str = "see Method tab") -> str:
     out = ['<div class="kpi-grid">']
     for k in kpis:
         if abs(k.central) < 1e-9:
@@ -95,8 +101,12 @@ def kpi_cards(kpis: list[Kpi], emulated_error: str = "[TBD]") -> str:
             rng = f"{fmt(k.low, k.decimals)} to {fmt(k.high, k.decimals)}"
             if k.note:
                 rng += f" · {k.note}"
-        method_tag = ('<span class="tag tag-exact">Exact</span>' if k.method == "Exact"
-                      else f'<span class="tag tag-emu">Emulated · test error {html.escape(emulated_error)}</span>')
+        if k.method == "Exact":
+            method_tag = '<span class="tag tag-exact">Exact</span>'
+        elif k.method == "Emulated":
+            method_tag = f'<span class="tag tag-emu">Emulated · test {html.escape(k.error or emulated_error)}</span>'
+        else:
+            method_tag = f'<span class="tag tag-emu">{html.escape(k.method)}</span>'
         out.append(
             f'<div class="kpi"><span class="t">{html.escape(k.title)}</span>'
             f'<span class="v" style="color:{ink}">{fmt(k.central, k.decimals)}</span>'
@@ -122,6 +132,10 @@ def legend_html(layer: str) -> str:
         items = [(name, col) for _, _, name, col in POP_BINS]
     elif layer == "Surface temperature (summer)":
         items = [(name, col) for _, _, name, col in LST_BINS]
+    elif layer == "Air temperature, hot day":
+        items = [(name, col) for _, _, name, col in AIR_BINS]
+    elif layer == "Nitrogen export":
+        items = [(name, col) for _, _, name, col in NEXP_BINS]
     else:
         items = [FARM_COLORS[i] for i in (1, 2, 3, 0)]
     parts = [f'<span><span class="sw" style="background:{c}"></span>{html.escape(n)}</span>' for n, c in items]
@@ -228,7 +242,7 @@ def notes_html(notes: list[tuple[str, str]]) -> str:
 
 
 def selected_panel_html(carbon: float, heat: float, wet: float, trees: float, roofs: float, infill: float,
-                        land: float, budget: int) -> str:
+                        land: float, budget: int, cost: float | None = None) -> str:
     return (
         '<div class="card-title" style="font-size:18px">Selected placement</div>'
         '<div class="tiles">'
@@ -239,8 +253,10 @@ def selected_panel_html(carbon: float, heat: float, wet: float, trees: float, ro
         f'<li><span>Street and park trees, hottest blocks</span><b>{trees:.0f} ha</b></li>'
         f'<li><span>Green roofs, flat roofs in the centre</span><b>{roofs:.0f} ha</b></li>'
         f'<li><span>Infill near the station</span><b>{infill:.0f}%</b></li>'
-        f'<li><span>Land used</span><b>{land:.0f} of {budget} ha</b></li></ul>'
-        '<p class="small-note">Ranges shown on load. Surrogate test error for this preset: [R² FROM VALIDATION].</p>'
+        f'<li><span>Land used</span><b>{land:.0f} of {budget} ha</b></li>'
+        + (f'<li><span>Construction cost (central)</span><b>{cost:,.0f} MSEK</b></li>' if cost is not None else "")
+        + '</ul>'
+        '<p class="small-note">Central values. Load it as a scenario to see ranges and test errors on the Map tab.</p>'
     )
 
 
@@ -333,6 +349,15 @@ def grid_overlay_png(grid, sc, layer: str, swipe_pct: int, outline: bool, roofs:
         t = np.where(show_scen, scenario_lst(grid, sc.cls, roofs), grid.lst)
         for lo, hi, _, col in LST_BINS:
             rgba[(t >= lo) & (t < hi), :3] = _hex_rgb(col)
+    elif layer in SURROGATE_LAYERS:
+        import surrogate
+        b = surrogate.bundle(grid)
+        key, bins = ("t_air", AIR_BINS) if layer == "Air temperature, hot day" else ("n_exp", NEXP_BINS)
+        scen_map = surrogate.predict(grid, sc.cls, roofs, b)[key]
+        v = np.where(show_scen, scen_map, b.static[key])
+        for lo, hi, _, col in bins:
+            rgba[(v >= lo) & (v < hi), :3] = _hex_rgb(col)
+        rgba[~np.isfinite(v), :3] = _hex_rgb("#D9D9D9")
     elif layer == "Residents":
         from scenarios import RESIDENTS_PER_CELL
         new = np.zeros(grid.cls.shape)
@@ -369,9 +394,8 @@ def grid_overlay_png(grid, sc, layer: str, swipe_pct: int, outline: bool, roofs:
 
 
 def real_grid_map(grid, sc, layer: str, swipe_pct: int, outline: bool, roofs: int, basemap: str,
-                  study, municipality_geom, opacity: float = 0.8, stations=None) -> go.Figure:
+                  study, municipality_geom, opacity: float = 0.8, stations=None, draw: bool = False) -> go.Figure:
     """The grid as a picture on a real basemap, with the study area and municipality outlines."""
-    import geopandas as gpd
     from pyproj import Transformer
 
     nr, nc = grid.cls.shape
@@ -392,6 +416,14 @@ def real_grid_map(grid, sc, layer: str, swipe_pct: int, outline: bool, roofs: in
             fig.add_trace(go.Scattermap(lon=sub.geometry.x, lat=sub.geometry.y, mode="markers", name=label,
                                         text=sub["name"], hovertemplate="%{text}<extra>" + label + "</extra>",
                                         marker=dict(size=size, color=col)))
+    if draw:  # one faint point per cell, so a lasso or box on the map selects cells for a green corridor
+        rr, cc = np.nonzero(grid.mask)
+        lon, lat = to_ll.transform(grid.x0 + (cc + 0.5) * grid.cell, grid.y0 - (rr + 0.5) * grid.cell)
+        fig.add_trace(go.Scattermap(lon=lon, lat=lat, mode="markers", name="Cells (select for corridor)",
+                                    customdata=rr * nc + cc, hoverinfo="skip", showlegend=False,
+                                    marker=dict(size=7, color="#1F6B52", opacity=0.05),
+                                    selected=dict(marker=dict(opacity=0.9, color="#B5541C")),
+                                    unselected=dict(marker=dict(opacity=0.05))))
     cfg = fig.layout.map.to_plotly_json()
     layers = list(cfg.get("layers", []))
     layers.append(dict(sourcetype="image", source=uri, coordinates=corners, below="traces", opacity=opacity))

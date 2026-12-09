@@ -256,15 +256,15 @@
     "cells": 18033
   },
   "validation_stockholm": {
-    "note": "Same settings run for Stockholm municipality, not used in calibration",
-    "cells": 17085,
+    "note": "Same settings run for Stockholm municipality (NMD clipped to the detailed boundary), not used in calibration",
+    "cells": 21651,
     "chosen_weights": {
-      "spearman_t_air_vs_lst": 0.618,
-      "spearman_t_air_vs_lst_built_cells": 0.535
+      "spearman_t_air_vs_lst": 0.639,
+      "spearman_t_air_vs_lst_built_cells": 0.542
     },
     "invest_default_weights": {
-      "spearman_t_air_vs_lst": 0.528,
-      "spearman_t_air_vs_lst_built_cells": 0.526
+      "spearman_t_air_vs_lst": 0.311,
+      "spearman_t_air_vs_lst_built_cells": 0.454
     }
   }
 }

@@ -14,12 +14,16 @@ from datetime import date
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
+import shapely
 import streamlit as st
 
 import aoi
+import engine_client
+import exports
+import surrogate
 
 from grid import COLS, ROWS, build_kristianstad, load_real_grid
-from kpis import Accounting, compute_kpis, fmt, out_of_range, phosphorus_export
+from kpis import TRAINING_RANGE, Accounting, compute_kpis, fmt, out_of_range
 from optimiser import search
 from scenarios import Levers, apply_levers
 from ui import (CSS, real_grid_map, study_area_map, compare_table_html, kpi_cards, legend_html, map_figure, notes_html, scenario_cards_html,
@@ -103,10 +107,36 @@ def init_state():
         st.session_state.setdefault(k, getattr(defaults, k))
     st.session_state.setdefault("saved", [{"name": n, "levers": (asdict(lv) if lv else None)} for n, lv in PRESETS.items()])
     st.session_state.setdefault("opt_df", None)
+    st.session_state.setdefault("period", 20)
+    st.session_state.setdefault("gwp", "AR5")
+    st.session_state.setdefault("ev_share", 60)
+
+
+def load_settings_file():
+    """Restore levers and accounting from an exported settings file, or saved scenarios from a scenarios file."""
+    f = st.session_state.get("settings_upload")
+    if f is None:
+        return
+    try:
+        d = json.loads(f.getvalue().decode("utf-8"))
+        if isinstance(d, dict) and "saved" in d:
+            st.session_state["saved"] = [{"name": s["name"], "levers": s["levers"]} for s in d["saved"]][:MAX_SLOTS]
+            st.session_state["load_msg"] = ("success", f"Loaded {len(st.session_state['saved'])} saved scenarios.")
+            return
+        levers, accd = exports.parse_settings(f.getvalue())
+        for k, v in levers.items():
+            st.session_state[k] = v
+        for k, key in (("period_years", "period"), ("gwp", "gwp"), ("ev_share", "ev_share")):
+            if k in accd:
+                st.session_state[key] = accd[k]
+        st.session_state["load_msg"] = ("success", "Scenario settings loaded.")
+    except Exception as exc:  # malformed file
+        st.session_state["load_msg"] = ("error", f"Could not read the file: {exc}")
 
 
 def current_levers() -> Levers:
-    return Levers(**{k: int(st.session_state[k]) for k in LEVER_KEYS})
+    return Levers(**{k: int(st.session_state[k]) for k in LEVER_KEYS},
+                  corridor=tuple(st.session_state.get("corridor", [])))
 
 
 def evaluate(grid, lv: Levers | None, acc: Accounting):
@@ -158,18 +188,24 @@ with st.sidebar:
     st.slider("Green roofs (% of eligible roofs)", 0, 60, step=5, key="roofs")
     st.slider("Wetland restoration (ha)", 0, 150, step=10, key="wetland_ha",
               help="Farmland closest to existing water and wetland first.")
-    st.button("Draw a green corridor", disabled=True, width="stretch",
-              help="Available once the map runs on georeferenced data.")
+    n_corr = len(st.session_state.get("corridor", []))
+    st.caption(f"Green corridor: {n_corr} cells drawn" if n_corr else
+               "Green corridor: switch on *Draw a green corridor* above the map and lasso cells.")
 
     st.markdown("### Accounting")
-    period = st.selectbox("Accounting period", [20, 30, 50], format_func=lambda y: f"{y} years")
-    gwp = st.selectbox("GWP set", ["AR5", "AR6"], format_func=lambda g: f"IPCC {g}")
-    ev = st.slider("Electric car share, 2040 (%)", 0, 100, 60, step=10,
+    period = st.selectbox("Accounting period", [20, 30, 50], format_func=lambda y: f"{y} years", key="period")
+    gwp = st.selectbox("GWP set", ["AR5", "AR6"], format_func=lambda g: f"IPCC {g}", key="gwp")
+    ev = st.slider("Electric car share, 2040 (%)", 0, 100, step=10, key="ev_share",
                    help="Share of car kilometres driven electrically. Today about 19% of cars registered in "
                         "Stockholm municipality and 5% in Kristianstad are electric (Kolada, 2024).")
     acc = Accounting(period_years=period, gwp=gwp, ev_share=ev)
 
     st.markdown("### Scenarios")
+    st.file_uploader("Load settings or saved scenarios (JSON)", type=["json"], key="settings_upload",
+                     on_change=load_settings_file)
+    if st.session_state.get("load_msg"):
+        level, text = st.session_state.pop("load_msg")
+        getattr(st, level)(text)
     saved = st.session_state["saved"]
     st.caption(f"{len(saved)} of {MAX_SLOTS} slots used: " + ", ".join(s["name"] for s in saved))
     full = len(saved) >= MAX_SLOTS
@@ -180,30 +216,97 @@ with st.sidebar:
         st.rerun()
 
 grid = grid_for(study)
+_corr_key = (study.municipality, round(study.area_km2, 3))
+if st.session_state.get("corridor_area") != _corr_key:  # drawn cells belong to one study area's grid
+    st.session_state["corridor"] = []
+    st.session_state["corridor_area"] = _corr_key
 lv = current_levers()
 sc = apply_levers(grid, lv)
 kpis = compute_kpis(grid, sc, lv, acc)
+
+def full_engine_panel(grid, study, lv, custom: bool):
+    """Run InVEST itself on the current scenario through the GitHub Actions runner (engine_client.py)."""
+    if not grid.real:
+        return
+    cfg = engine_client.config(st.secrets)
+    settings = {"place": grid.place, "levers": asdict(lv),
+                "area": shapely.geometry.mapping(study.geometry) if custom and study.geometry is not None else None}
+    key = json.dumps(settings, sort_keys=True, default=str)
+    jobs = st.session_state.setdefault("engine_jobs", {})
+    job = jobs.get(key)
+    with st.expander("Full engine (InVEST)", expanded=bool(job)):
+        if cfg is None:
+            st.caption("Runs InVEST Urban Cooling and NDR on this scenario in about 5 minutes. Not connected: add a "
+                       "GitHub token to the app's secrets (see engine_client.py).")
+            st.button("Run full engine", disabled=True, width="stretch")
+            return
+        if job is None:
+            if st.button("Run full engine (about 5 min)", width="stretch"):
+                try:
+                    jobs[key] = {"job_id": engine_client.dispatch(cfg, settings), "result": None}
+                    st.rerun()
+                except Exception as exc:  # network or permission error
+                    st.error(f"Could not start the run: {exc}")
+            return
+        if job["result"] is None:
+            s = engine_client.status(cfg, job["job_id"])
+            if s["state"] == "completed" and s["conclusion"] == "success":
+                job["result"] = engine_client.result(cfg, s["run_id"])
+            elif s["state"] == "completed":
+                st.error(f"The run failed ({s['conclusion']}). [Open the run]({s['url']})")
+                if st.button("Try again", width="stretch"):
+                    jobs.pop(key)
+                    st.rerun()
+                return
+            else:
+                st.info(f"Run {job['job_id']}: {s['state'].replace('_', ' ')}. "
+                        + (f"[Follow it on GitHub]({s['url']})" if s["url"] else ""))
+                st.button("Check again", width="stretch")
+                return
+        r = job["result"]
+        st.dataframe(pd.DataFrame([
+            ["Hot-day air temperature, °C where residents live", r["cool_c"], r["surrogate"]["cool_c"]],
+            ["N export, kg per year", r["n_exp_kg"], r["surrogate"]["n_exp_kg"]],
+            ["P export, kg per year", r["p_exp_kg"], r["surrogate"]["p_exp_kg"]],
+        ], columns=["Result", "InVEST", "Surrogate"]), hide_index=True, width="stretch")
+        st.caption(f"InVEST on {r['cells_covered']:,} of {r['cells_in_area']:,} cells; ran in {r['minutes']} min.")
+
 
 # ---------------- header ----------------
 head_l, head_r = st.columns([5, 1])
 with head_l:
     st.markdown('<div class="app-bar"><span class="app-title">NBS-CarbonSim</span>'
-                '<span class="chip-warn">Partly illustrative · see Method</span></div>', unsafe_allow_html=True)
+                '<span class="chip-warn">Prototype · not yet validated with planners</span></div>', unsafe_allow_html=True)
 with head_r:
     with st.popover("Export", width="stretch"):
-        settings = {"study_area": {"municipality": study.municipality, "area_km2": round(study.area_km2, 2),
-                                   "type": "custom" if area_choice == "Custom area" else "preset"}, "levers": asdict(lv), "accounting": asdict(acc),
-                    "exported": date.today().isoformat(), "engine": "v0.4 (carbon, transport and farmland modules; cooling and nutrients illustrative)"}
+        settings = exports.settings_dict(study.municipality, study.area_km2, area_choice == "Custom area", lv, acc)
         st.download_button("Scenario settings (JSON)", json.dumps(settings, indent=2), "nbs_carbonsim_scenario.json",
                            "application/json", width="stretch")
+        st.download_button("Saved scenarios (JSON)",
+                           json.dumps({"saved": st.session_state["saved"], "exported": date.today().isoformat()}, indent=2),
+                           "nbs_carbonsim_saved_scenarios.json", "application/json", width="stretch")
         kpi_df = pd.DataFrame([{"result": k.title, "central": k.central, "low": k.low, "high": k.high,
                                 "unit": k.unit, "module": k.module, "method": k.method} for k in kpis])
         st.download_button("Results table (CSV)", kpi_df.to_csv(index=False), "nbs_carbonsim_results.csv",
                            "text/csv", width="stretch")
-        st.button("Scenario map (GeoPackage)", disabled=True, width="stretch",
-                  help="Needs georeferenced grid data from the pipeline.")
-        st.button("Two-page summary (PDF)", disabled=True, width="stretch",
-                  help="Planned: generated with WeasyPrint.")
+        exp_key = (study.municipality, round(study.area_km2, 3), tuple(asdict(lv).values()), tuple(asdict(acc).values()))
+        if grid.real:
+            if st.session_state.get("gpkg_key") != exp_key:
+                if st.button("Prepare scenario map (GeoPackage)", width="stretch"):
+                    st.session_state["gpkg"] = exports.geopackage(grid, sc, lv)
+                    st.session_state["gpkg_key"] = exp_key
+                    st.rerun()
+            else:
+                st.download_button("Scenario map (GeoPackage)", st.session_state["gpkg"], "nbs_carbonsim_scenario.gpkg",
+                                   "application/geopackage+sqlite3", width="stretch")
+        if st.session_state.get("pdf_key") != exp_key:
+            if st.button("Prepare two-page summary (PDF)", width="stretch"):
+                st.session_state["pdf"] = exports.summary_pdf(grid, sc, lv, kpis, settings, study.municipality)
+                st.session_state["pdf_key"] = exp_key
+                st.rerun()
+        else:
+            st.download_button("Two-page summary (PDF)", st.session_state["pdf"], "nbs_carbonsim_summary.pdf",
+                               "application/pdf", width="stretch")
 
 tab_map, tab_cmp, tab_opt, tab_method = st.tabs(["Map and impacts", "Compare", "Optimise", "Method"])
 
@@ -238,6 +341,9 @@ with tab_map:
                 layers.remove("Residents")
             if grid.lst is not None:
                 layers.insert(2, "Surface temperature (summer)")
+            if surrogate.bundle(grid) is not None:  # InVEST surrogates replace the illustrative index layers
+                layers[layers.index("Heat mitigation (HMI)")] = "Air temperature, hot day"
+                layers[layers.index("Nutrient retention")] = "Nitrogen export"
             layer = c1.selectbox("Layer", layers)
             basemap = c2.radio("Basemap", ["Map", "Satellite"], index=1, horizontal=True, key="basemap")
             outline = c3.checkbox("Outline changed cells", value=True)
@@ -248,10 +354,30 @@ with tab_map:
             st.markdown(f"#### {study.municipality} · {layer.lower()}")
             st.caption(f"{int(grid.mask.sum()):,} cells of 100 m from {grid.source} · "
                        f"{int(sc.changed.sum())} cells changed in this scenario")
-            st.plotly_chart(real_grid_map(grid, sc, layer, swipe, outline, lv.roofs, basemap, study,
-                                          aoi.municipality(study.municipality), opacity,
-                                          stations_for(study.municipality, study.geometry.wkb) if show_st else None),
-                            width="stretch", config={"displayModeBar": False, "scrollZoom": True})
+            draw = st.toggle("Draw a green corridor", key="draw_mode",
+                             help="Use the lasso or box tool at the top right of the map to select cells; "
+                                  "they become tree canopy (water and wetland cells are skipped).")
+            fig_map = real_grid_map(grid, sc, layer, swipe, outline, lv.roofs, basemap, study,
+                                    aoi.municipality(study.municipality), opacity,
+                                    stations_for(study.municipality, study.geometry.wkb) if show_st else None,
+                                    draw=draw)
+            if draw:
+                fig_map.update_layout(dragmode="lasso")
+                ev_map = st.plotly_chart(fig_map, width="stretch", key="map_draw", on_select="rerun",
+                                         selection_mode=("lasso", "box"),
+                                         config={"displayModeBar": True, "scrollZoom": True,
+                                                 "modeBarButtonsToRemove": ["toImage"]})
+                pts = (ev_map or {}).get("selection", {}).get("points", []) if ev_map else []
+                picked = [int(p["customdata"]) for p in pts if "customdata" in p]
+                d1, d2 = st.columns(2)
+                if d1.button(f"Add {len(picked)} cells as corridor", disabled=not picked, width="stretch"):
+                    st.session_state["corridor"] = sorted(set(st.session_state.get("corridor", [])) | set(picked))
+                    st.rerun()
+                if d2.button("Clear corridor", disabled=not st.session_state.get("corridor"), width="stretch"):
+                    st.session_state["corridor"] = []
+                    st.rerun()
+            else:
+                st.plotly_chart(fig_map, width="stretch", config={"displayModeBar": False, "scrollZoom": True})
             st.markdown(legend_html(layer), unsafe_allow_html=True)
             credit = "Imagery: Esri World Imagery" if basemap == "Satellite" else "Basemap © OpenStreetMap contributors"
             soil_credit = " Soil: SGU soil-type map (CC0)." if grid.soil is not None else ""
@@ -309,12 +435,11 @@ with tab_map:
     with right:
         st.markdown("#### Impacts vs. baseline")
         st.caption("Central value, with low to high range")
-        oor = out_of_range(lv)
+        oor = out_of_range(lv, grid)
         if oor:
             st.warning("**Outside the surrogate's training range:** " + ", ".join(oor) +
-                       ". Emulated results may be unreliable.")
-            st.button("Run full engine (about 4 min)", disabled=True,
-                      help="Connects to the offline InVEST pipeline once it is built.")
+                       ". Emulated results may be unreliable; check them with the full engine below.")
+        full_engine_panel(grid, study, lv, area_choice == "Custom area")
         if sc.unmet_residents > 0:
             st.error(f"**{sc.unmet_residents:,} residents not housed.** Raise infill or relax the edge "
                      f"restriction to meet the {lv.demand:,} target.")
@@ -357,7 +482,7 @@ with tab_cmp:
         table_rows.append((title, k0.unit, vals, k0.lower_is_better, k0.decimals))
         if k0.key == "nexp":
             table_rows.append(("Phosphorus export", "kg P per year",
-                               [phosphorus_export(s_sc) for _, s_sc, _ in results], True, 0))
+                               [next(k for k in s_k if k.key == "nexp").extra or 0.0 for _, _, s_k in results], True, 1))
     table_rows.append(("Residents not housed", "persons", [float(s_sc.unmet_residents) for _, s_sc, _ in results], True, 0))
     st.markdown(compare_table_html(names, table_rows), unsafe_allow_html=True)
 
@@ -394,6 +519,7 @@ with tab_cmp:
 WEIGHT_KEYS = {"carbon": ("w_carbon", "Carbon", 40), "heat": ("w_heat", "Heat relief", 35),
                "nutrient": ("w_nutrient", "Nutrient retention", 15), "farmland": ("w_farmland", "Farmland protected", 10)}
 st.session_state.setdefault("opt_budget", 150)
+st.session_state.setdefault("opt_cost", 0)
 for _k, (_key, _lbl, _dflt) in WEIGHT_KEYS.items():
     st.session_state.setdefault(_key, _dflt)
 st.session_state.setdefault("opt_ver", 0)
@@ -401,7 +527,9 @@ st.session_state.setdefault("opt_ver", 0)
 
 def run_optimiser():
     weights = {k: st.session_state[key] for k, (key, _, _) in WEIGHT_KEYS.items()}
-    df = search(grid, current_levers(), acc, int(st.session_state["opt_budget"]), weights)
+    ceiling = float(st.session_state.get("opt_cost", 0) or 0)
+    df = search(grid, current_levers(), acc, int(st.session_state["opt_budget"]), weights,
+                cost_ceiling_msek=ceiling if ceiling > 0 else None)
     st.session_state["opt_df"] = df
     front = df[df["pareto"]].reset_index(drop=True)
     st.session_state["opt_sel"] = int(front["score"].idxmax()) if len(front) else 0
@@ -409,8 +537,8 @@ def run_optimiser():
 
 
 _opt_key = (study.municipality, round(study.area_km2, 3), grid.real)
-if st.session_state["opt_df"] is None or st.session_state.get("opt_key") != _opt_key:
-    run_optimiser()
+if st.session_state.get("opt_key") != _opt_key:  # results belong to one study area; run on request (about 30 s)
+    st.session_state["opt_df"] = None
     st.session_state["opt_key"] = _opt_key
 
 with tab_opt:
@@ -419,12 +547,17 @@ with tab_opt:
     with o_left, st.container(key="opt_left"):
         st.markdown('<div class="sec-label">Budget</div>', unsafe_allow_html=True)
         st.number_input("Land for NBS (ha)", 20, 400, step=10, key="opt_budget")
-        st.text_input("Cost ceiling (MSEK)", value="", placeholder="Not used yet")
+        st.number_input("Cost ceiling (MSEK, 0 = none)", 0, 5000, step=10, key="opt_cost",
+                        help="Construction cost of canopy, green roofs and wetlands, from nbs_costs.csv")
         st.markdown('<div class="sec-label">Objective weights</div>', unsafe_allow_html=True)
         for _k, (key, lbl, _) in WEIGHT_KEYS.items():
             st.slider(lbl, 0, 100, key=key)
-        st.button("Run optimiser", type="primary", width="stretch", on_click=run_optimiser)
-        st.caption("Placeholder search over lever settings. The full tool runs NSGA-II on the surrogate.")
+        if st.button("Run optimiser", type="primary", width="stretch"):
+            with st.spinner("Running NSGA-II…"):
+                run_optimiser()
+            st.rerun()
+        st.caption("NSGA-II (40 candidates × 6 generations) on the same engine as the map, with the InVEST "
+                   "surrogates for heat and nutrients.")
 
     df = st.session_state["opt_df"]
     front = df[df["pareto"]].reset_index(drop=True) if df is not None else None
@@ -439,7 +572,11 @@ with tab_opt:
     if pts and pts[0].get("curve_number") == 1:
         st.session_state["opt_sel"] = int(pts[0]["point_index"])
 
-    if front is None or front.empty:
+    if front is None:
+        with o_mid, st.container(key="opt_mid"):
+            st.info("Set the land budget, cost ceiling and weights, then press **Run optimiser** "
+                    "(about 30 seconds).")
+    elif front.empty:
         with o_mid, st.container(key="opt_mid"):
             st.info("No feasible placement within this budget. Raise the land budget and run again.")
     else:
@@ -480,12 +617,14 @@ with tab_opt:
                                          zeroline=False, showline=True, linecolor="#9AA39E"))
             st.plotly_chart(fig, key=chart_key, on_select="rerun", selection_mode="points", width="stretch",
                             config={"displayModeBar": False})
-            st.caption(f"{len(df)} feasible placements within {st.session_state['opt_budget']} ha; "
+            st.caption(f"{len(df)} feasible placements within {st.session_state['opt_budget']} ha"
+                       + (f" and {st.session_state['opt_cost']} MSEK" if st.session_state.get("opt_cost") else "") + "; "
                        f"{len(front)} are Pareto-optimal. Showing {len(dom)} of {len(dom_all)} dominated placements.")
 
         with o_right, st.container(key="opt_right"):
             st.markdown(selected_panel_html(sel.carbon, sel.heat, sel.wetland_ha, sel.canopy_ha, sel.roof_ha,
-                                            sel.infill, sel.land_ha, int(st.session_state["opt_budget"])),
+                                            sel.infill, sel.land_ha, int(st.session_state["opt_budget"]),
+                                            float(sel.cost_msek)),
                         unsafe_allow_html=True)
 
             def load_selected(row=sel):
@@ -506,7 +645,9 @@ with tab_opt:
 # ---------------- tab 4: method ----------------
 with tab_method:
     st.markdown(f"### Method · {study.municipality}")
-    st.caption("Engine v0.4 · parameters v0.4 · surrogate not yet trained")
+    _sm = surrogate.metrics(grid.place) if grid.real else None
+    st.caption(f"Engine {exports.ENGINE} · surrogates "
+               + (f"trained {_sm['trained']} on {_sm['scenarios_train']} InVEST runs" if _sm else "not trained for this area"))
     m_left, m_right = st.columns([1.6, 1], gap="large")
     with m_left:
         st.markdown("#### Data sources")
@@ -519,30 +660,42 @@ with tab_method:
              "SLU's DSMS 2025 (clay, sand, organic flag; Piikki & Söderström 2019), as the official åkermarksklassning exists only "
              "as a 1970s map" + ("" if grid.fq_weight is not None else f" (indicator not available for {study.municipality})"),
              "Block polygons, aggregated to 100 m" if grid.farm is not None else f"Not yet loaded for {study.municipality}",
-             "[CONFIRM]"],
+             "Open data (Jordbruksverket); DSMS CC BY 4.0 (SLU)"],
             ["Land surface temperature", "Landsat 8/9 Collection 2", "30 m", "Open"],
             ["Land surface temperature, summer", "Landsat 8 and 9, June–August 2022–2026, median of clear scenes (Earth Engine); "
              "brightness temperature with NDVI-based emissivity, calibrated to the USGS Collection 2 product, which has gaps in Stockholm",
              "30 m, averaged to 100 m" if grid.lst is not None else f"Not yet loaded for {study.municipality}",
              "Public domain (USGS)"],
-            ["Air temperature, evapotranspiration", "SMHI stations; ERA5-Land", "Station; 9 km", "Open"],
+            ["Hot-day air temperature (InVEST Urban Cooling)", "NMD land cover with Kc and albedo from FAO-56 and Oke (1987); "
+             "shade per class from NMD objects 5–45 m; weights calibrated on Landsat; reference temperature 27 °C and "
+             "urban heat island 3 °C are judgement until checked against SMHI stations", "10 m, averaged to 100 m", "—"],
             ["Public-transport stations (rail, metro, tram, bus terminal)", "OpenStreetMap via Overpass, December 2026; ferries left out",
              "Points; distance to nearest station per 100 m cell" if grid.stations else f"Not yet loaded for {study.municipality}",
              "ODbL (© OpenStreetMap contributors)"],
-            ["Elevation and catchments", "Lantmäteriet elevation model; SMHI sub-catchments", "[CONFIRM]", "[CONFIRM]"],
+            ["Elevation, rainfall and catchments (InVEST NDR)", "Copernicus GLO-30 DEM; ERA5-Land mean annual precipitation "
+             "2015–2024; SMHI SVAR 2022 sub-catchments", "30 m; 9 km resampled to 30 m; polygons",
+             "Copernicus DEM licence; Copernicus licence; SMHI open data"],
             ["Population (total, by sex, by five-year age group)", "SCB statistik på rutor, 31 December 2025",
              "1 km squares spread to 100 m by building share; border squares scaled by area inside the municipality"
              if grid.pop is not None else f"Not yet loaded for {study.municipality}", "Open data (SCB)"],
-            ["Car travel", "Trafikanalys vehicle mileage; national travel survey", "Municipality", "Open"],
+            ["Car travel", "Kolada (from Trafikanalys): km per car and cars per 1,000 residents, 2024; Ewing & Cervero (2010)",
+             "Municipality", "Open data"],
         ], columns=["Layer", "Source", "Resolution", "Licence"]), hide_index=True, width="stretch")
     with m_right:
         st.markdown("#### Surrogate performance")
-        st.dataframe(pd.DataFrame([["Air-temperature change", "[TBD]", "[TBD]"],
-                                   ["Residents in hottest 10%", "[TBD]", "[TBD]"],
-                                   ["N and P export", "[TBD]", "[TBD]"]],
-                                  columns=["Result", "R²", "Mean error"]), hide_index=True, width="stretch")
-        st.caption("Target: R² ≥ 0.95 and under 5% error on held-out scenarios. Training range: canopy up to +30%, "
-                   "wetlands up to 120 ha, green roofs up to 50%.")
+        if _sm:
+            _t = _sm["targets"]
+            st.dataframe(pd.DataFrame([
+                ["Hot-day air temperature (°C, residents)", _t["t_air"]["result_r2"], _t["t_air"]["result_mae"], _t["t_air"]["cell_r2"]],
+                ["N export (kg per year)", _t["n_exp"]["result_r2"], _t["n_exp"]["result_mae"], _t["n_exp"]["cell_r2"]],
+                ["P export (kg per year)", _t["p_exp"]["result_r2"], _t["p_exp"]["result_mae"], _t["p_exp"]["cell_r2"]],
+            ], columns=["Result", "R² (result)", "Mean error", "R² (cells)"]), hide_index=True, width="stretch")
+            _rng = ", ".join(f"{k} {lo}–{hi}" for k, (lo, hi) in TRAINING_RANGE.items())
+            st.caption(f"Held-out test: {_sm['scenarios_test']} scenarios never seen in training (InVEST run on each). "
+                       f"Target R² ≥ 0.95. Training range: {_rng}. Ranges on the cards are ± twice the test error.")
+        else:
+            st.info("No surrogate is trained for this study area: cooling and nutrient results are illustrative. "
+                    "Use the full engine, or train one (PIPELINE.md, steps 8–9).")
 
     st.markdown("#### How each result is calculated")
     st.dataframe(pd.DataFrame([
@@ -552,9 +705,11 @@ with tab_method:
          "Swedish forest and farmland soil data, else IPCC Tier 1; biomass losses at once, tree gains only through growth; newly built land loses soil carbon on its sealed share and gets no lawn credit"],
         ["Avoided transport emissions", "Infill residents × (car km at the town edge − car km where they live) × fleet emission factor; car km per resident = log-linear function of residents per km² (1 km), distance to the centre and to the nearest station", "Exact (proxy)",
          "Ewing & Cervero (2010) elasticities −0.04, +0.22, +0.05; intercept fitted so each municipality's mean equals its registered car km per resident in 2024 (Stockholm 4,293, Kristianstad 6,273 km); fleet factor mixes 135 g/km non-electric and 10 g/km electric by the slider; range = 5th–95th percentile of 200 draws"],
-        ["Air temperature, residents in hottest cells", "InVEST Urban Cooling, calibrated on Landsat and SMHI data", "Emulated", "Air temperature on a hot summer day"],
-        ["Residents in hottest 10% of cells (now)", "Change in residents living in the 10% hottest populated cells (baseline threshold); new homes add residents", "Emulated", "Landsat surface temperature with 200 m neighbourhood cooling; scenario changes from class averages; also reported for children 0–4, aged 65+ and 80+, and women"],
-        ["N and P export", "InVEST Nutrient Delivery Ratio", "Emulated", "Swedish leaching coefficients; relative change"],
+        ["Hot-day air temperature", "Resident-weighted change in afternoon air temperature on a hot day (residents after the scenario); surrogate of InVEST Urban Cooling", "Emulated",
+         "Cooling weights calibrated on Landsat (shade 0.1, albedo 0.1, evapotranspiration 0.8); changed cells take the typical make-up of their new class; green roofs as Kc 0.5, albedo 0.2"],
+        ["Residents in hottest 10% of cells", "Change in residents living in the 10% hottest populated cells by InVEST air temperature (baseline threshold); new homes add residents", "Emulated", "Also reported for children 0–4, aged 65+ and 80+, and women"],
+        ["N and P export", "Change in nitrogen and phosphorus reaching streams; surrogate of InVEST NDR (30 m DEM, SMHI sub-catchments)", "Emulated",
+         "Arable 30 kg N, 0.48 kg P per ha (SLU normal leaching); other land from HaV/SMED typical concentrations; sewage plants not included; not yet checked against measured loads"],
         ["Arable land lost, quality-weighted", "Arable block hectares built on × weight by quality level, plus pasture × 0.3 (farmland.py)", "Exact",
          "High (class 1) = 1.0, Medium (class 2) = 0.7, Lower (class 3) = 0.4, no soil data 0.7; Stockholm has no quality layer, so arable counts 1.0. Levels from USDA texture: loams and medium clays High, sandy loams Medium, sands, very heavy clays and organic soils Lower. Range = all weights at their low or high value. Land restored to wetland is not counted. Context: Miljöbalken 3 kap. 4 §"],
         ["Greenfield land take", "Hectares of non-built land converted to built-up", "Exact", "Farmland restored to wetland is reported in the card note as reversible, not as land take"],
@@ -566,9 +721,11 @@ with tab_method:
                 "follow where cars are registered (company cars included), and existing residents' driving is unchanged.\n"
                 "- Some urban carbon values come from studies outside Sweden; their ranges are wider.\n"
                 "- Results outside the surrogate's training range are flagged; run the full engine for those.\n"
-                "- Costs enter only as a budget limit in the optimiser.\n"
-                "- Carbon, transport and farmland use cited values. **Air-temperature and nutrient results still use "
-                "illustrative coefficients** until their modules are built.")
+                "- Costs are construction costs only (nbs_costs.csv), used as a ceiling in the optimiser.\n"
+                "- Air temperature: the reference temperature and heat-island size are not yet set from SMHI stations; "
+                "the calibration used Landsat surface temperature, which is not air temperature.\n"
+                "- Nutrients: land-based losses only, not yet compared with measured loads.\n"
+                "- Not yet tested by planners in workshops (plan step 16).")
     with st.expander("Farmland weights (farmland_weights.csv)"):
         import farmland as _farmland
         st.dataframe(pd.DataFrame([{"Parameter": k, "Low": v["low"], "Central": v["central"], "High": v["high"],

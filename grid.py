@@ -48,6 +48,8 @@ WET_SUITABLE_SOILS = (1, 2, 3, 4)  # peat, gyttja, clay and silt, alluvial sedim
 
 # Infill applies to low-density homes within this many cells (100 m) of a station: about a 10-15 minute walk.
 STATION_RADIUS_CELLS = 10
+# NMD pixel groups behind the frac_* columns (build_grid.py PIXEL_CLASSES)
+PIXEL_GROUPS = ["building", "paved", "forest", "arable", "open_veg", "wetland", "water", "bare"]
 
 # Residents per cell from SCB's 1 km population grid (nbs_pipeline add_population.py).
 POP_GROUPS = {"pop_total": "All residents", "pop_0_4": "Children 0–4", "pop_65plus": "Aged 65+",
@@ -96,6 +98,7 @@ class Grid:
     lst: np.ndarray | None = None           # median summer land surface temperature, °C (Landsat 2022-2026)
     lst_p90: np.ndarray | None = None       # 90th percentile summer land surface temperature, °C
     place: str = "synthetic"                # municipality of a real grid ("stockholm", "kristianstad")
+    frac: dict | None = None                # share (0-1) of each NMD pixel group per cell (build_grid.py)
 
     @property
     def mask(self) -> np.ndarray:
@@ -209,4 +212,5 @@ def load_real_grid(parquet_path, area_geom_3006, infill_radius: float = 12.0) ->
                 soil_maptype=maptype, farm=farm, farm_arable=farm_arable, farm_pasture=farm_pasture,
                 pop=pop, stations=stations, lst=lst, lst_p90=lst_p90,
                 fq_weight=fq_weight, fq_shares=fq_shares,
-                place=Path(parquet_path).stem.replace("grid_", ""))
+                place=Path(parquet_path).stem.replace("grid_", ""),
+                frac={g: arr(f"frac_{g}", 0.0) for g in PIXEL_GROUPS if f"frac_{g}" in sub.columns})

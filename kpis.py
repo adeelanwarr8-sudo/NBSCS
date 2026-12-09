@@ -11,13 +11,16 @@ from dataclasses import dataclass
 import numpy as np
 
 import carbon
+import surrogate
 import farmland
 import transport
 from grid import ARABLE, CANOPY, DENSE, FOREST, GRASS, GREEN, IND, LOW, WATER, WET, Grid
 from scenarios import RESIDENTS_PER_CELL, Levers, Scenario
 
 # Training range of the surrogate (Section 9.2). Outside it, the app warns.
-TRAINING_RANGE = {"canopy": 30, "wetland_ha": 120, "roofs": 50}
+# Lever ranges sampled for the surrogates' training set (run_training_set.LEVER_RANGES).
+TRAINING_RANGE = {"demand": (0, 12000), "infill": (0, 100), "restrict": (0, 100), "canopy": (0, 40),
+                  "roofs": (0, 60), "wetland_ha": (0, 150)}
 
 
 @dataclass
@@ -40,6 +43,8 @@ class Kpi:
     lower_is_better: bool
     decimals: int = 0
     note: str = ""
+    error: str = ""          # test error of an emulated result, shown on its card
+    extra: float | None = None  # a second value carried with the card (P export on the N card)
 
 
 def _band(v: float, lo: float, hi: float) -> tuple[float, float]:
@@ -78,15 +83,51 @@ def compute_kpis(grid: Grid, sc: Scenario, lv: Levers, acc: Accounting, ranges: 
     else:
         tr_note = "No infill in this scenario, so nothing is avoided"
 
-    # Cooling and nutrients (Section 7), emulated in the real tool.
-    urban_cells = max(int(np.isin(grid.cls, (DENSE, LOW, IND, GREEN, CANOPY)).sum()), 1)
-    cool = -(n_can / urban_cells * 1.5 + lv.roofs * 0.004 + n_wet / max(int(grid.mask.sum()), 1) * 0.3)
-    hot = -(n_can * 15 + lv.roofs * 12)
-    hot_note = ""
-    if grid.pop is not None:
-        hot, hot_note = heat_exposure(grid, sc, lv)
-    n_exp = -n_wet * 35.0
-    p_exp = phosphorus_export(sc)
+    # Cooling and nutrients (Section 7): surrogates of InVEST Urban Cooling and NDR (surrogate.py),
+    # trained on InVEST runs of this study area; ranges are twice the test error on held-out scenarios.
+    sb = surrogate.bundle(grid)
+    sm = surrogate.metrics(grid.place) if sb is not None else None
+    if sb is not None and sm is not None:
+        maps = surrogate.predict(grid, sc.cls, lv.roofs, sb)
+        w_after = surrogate.residents_after(grid, sc.cls)
+        d_t = maps["t_air"] - sb.static["t_air"]
+        cool = surrogate.resident_mean(d_t, w_after, sb.covered)
+        n_exp = float(np.nansum(np.where(sb.covered, maps["n_exp"] - sb.static["n_exp"], 0.0)))
+        p_exp = float(np.nansum(np.where(sb.covered, maps["p_exp"] - sb.static["p_exp"], 0.0)))
+        tm = sm["targets"]
+        e_t, e_n, e_p = (2 * tm[t]["result_rmse"] for t in ("t_air", "n_exp", "p_exp"))
+        cool_rng, n_rng = (cool - e_t, cool + e_t), (n_exp - e_n, n_exp + e_n)
+        err = {t: f"R² {tm[t]['result_r2']:.2f}, ±{tm[t]['result_mae']:.2g}" for t in tm}
+        cool_note = ("Hot-day afternoon air temperature where people live (residents after the scenario), "
+                     f"InVEST Urban Cooling calibrated on Landsat; baseline {surrogate.resident_mean(sb.static['t_air'], w_after, sb.covered):.2f} °C")
+        hot, hot_note, hot_rng = 0.0, "", (0.0, 0.0)
+        if grid.pop is not None:
+            hot, hot_note = heat_exposure(grid, sc, lv, sb.static["t_air"], maps["t_air"],
+                                          "Air temperature from the InVEST Urban Cooling surrogate")
+            # Range: the count with every changed cell's temperature shifted by the surrogate's cell error,
+            # since many homes sit close to the hottest-10% threshold.
+            e_cell = tm["t_air"].get("cell_rmse", 0.0) if ranges else 0.0
+            moved = maps["t_air"] != sb.static["t_air"]
+            hot_rng = (hot, hot) if not ranges else tuple(heat_exposure(grid, sc, lv, sb.static["t_air"], np.where(moved, maps["t_air"] + s * e_cell,
+                                                                                     maps["t_air"]))[0]
+                            for s in (-1, 1))
+        n_note = (f"P: {fmt(p_exp, 1)} kg per year (±{e_p:.2g}). InVEST NDR with Swedish leaching values; "
+                  "not yet checked against measured loads")
+        method = "Emulated"
+    else:
+        urban_cells = max(int(np.isin(grid.cls, (DENSE, LOW, IND, GREEN, CANOPY)).sum()), 1)
+        cool = -(n_can / urban_cells * 1.5 + lv.roofs * 0.004 + n_wet / max(int(grid.mask.sum()), 1) * 0.3)
+        hot = -(n_can * 15 + lv.roofs * 12)
+        hot_note = ""
+        if grid.pop is not None:
+            hot, hot_note = heat_exposure(grid, sc, lv)
+        hot_rng = _band(hot, 0.7, 1.2)
+        n_exp = -n_wet * 35.0
+        p_exp = phosphorus_export(sc)
+        cool_rng, n_rng = _band(cool, 0.6, 1.3), _band(n_exp, 0.5, 1.5)
+        err = {"t_air": "not trained for this area", "n_exp": "not trained for this area"}
+        cool_note, n_note = "Illustrative: no surrogate for this study area", f"P: {fmt(p_exp)} kg per year (illustrative)"
+        method = "Illustrative"
 
     # Farmland (Section 8.2): farmland.py, weights in farmland_weights.csv.
     fr = farmland.evaluate(grid, sc.cls, sc.edge_mask)
@@ -104,11 +145,12 @@ def compute_kpis(grid: Grid, sc: Scenario, lv: Levers, acc: Accounting, ranges: 
             "Carbon", "Exact", False, 0, stock_note),
         Kpi("avoided", "Avoided transport emissions", avoided, min(tr_rng), max(tr_rng), "tCO₂e per year (proxy)",
             "Transport", "Exact", False, 0, tr_note),
-        k("cool", "Hot-day air temperature", cool, 0.6, 1.3, "°C, study-area mean", "Urban Cooling", "Emulated", True, 2),
-        k("hot", "Residents in hottest 10% of cells", hot, 0.7, 1.2, "persons", "Urban Cooling", "Emulated", True,
-          note=hot_note),
-        k("nexp", "N export to receiving waters", n_exp, 0.5, 1.5, "kg N per year", "NDR", "Emulated", True,
-          note=f"P: {fmt(p_exp)} kg per year"),
+        Kpi("cool", "Hot-day air temperature", cool, min(cool_rng), max(cool_rng), "°C where residents live",
+            "Urban Cooling", method, True, 3, cool_note, err.get("t_air", "")),
+        Kpi("hot", "Residents in hottest 10% of cells", hot, min(hot_rng + (hot,)), max(hot_rng + (hot,)), "persons",
+            "Urban Cooling", method, True, 0, hot_note, err.get("t_air", "")),
+        Kpi("nexp", "N export to receiving waters", n_exp, min(n_rng), max(n_rng), "kg N per year", "NDR", method,
+            True, 0, n_note, err.get("n_exp", ""), extra=p_exp),
         Kpi("qloss", "Arable land lost, quality-weighted", q_loss, fr.weighted_low, fr.weighted_high,
             f"weighted ha ({fr.arable_ha + fr.pasture_ha:.0f} ha farmland built on)", "Farmland", "Exact", True, 1,
             q_note),
@@ -122,14 +164,20 @@ def phosphorus_export(sc: Scenario) -> float:
     return -sc.n_wetland * 1.2
 
 
-def out_of_range(lv: Levers) -> list[str]:
+def out_of_range(lv: Levers, grid: Grid | None = None) -> list[str]:
+    """Reasons the emulated results may be unreliable: levers outside the sampled ranges, or a study area
+    the surrogates were not trained on."""
     msgs = []
-    if lv.canopy > TRAINING_RANGE["canopy"]:
-        msgs.append(f"canopy above +{TRAINING_RANGE['canopy']}%")
-    if lv.wetland_ha > TRAINING_RANGE["wetland_ha"]:
-        msgs.append(f"wetlands above {TRAINING_RANGE['wetland_ha']} ha")
-    if lv.roofs > TRAINING_RANGE["roofs"]:
-        msgs.append(f"green roofs above {TRAINING_RANGE['roofs']}%")
+    for key, (lo, hi) in TRAINING_RANGE.items():
+        v = getattr(lv, key)
+        if v < lo or v > hi:
+            msgs.append(f"{key} = {v} (trained {lo}–{hi})")
+    if grid is not None:
+        sb = surrogate.bundle(grid)
+        if sb is None:
+            msgs.append("no surrogate trained for this study area")
+        elif sb.covered.sum() < 0.95 * grid.mask.sum():
+            msgs.append(f"{100 * (1 - sb.covered.sum() / grid.mask.sum()):.0f}% of the area lies outside the trained area")
     return msgs
 
 
@@ -202,13 +250,15 @@ def heat_index(grid: Grid, cls: np.ndarray, roofs: int) -> np.ndarray:
     return np.where(valid, 0.5 * np.nan_to_num(v) + 0.5 * _local_mean(np.nan_to_num(v), valid), np.nan)
 
 
-def heat_exposure(grid: Grid, sc: Scenario, lv: Levers) -> tuple[float, str]:
+def heat_exposure(grid: Grid, sc: Scenario, lv: Levers, base: np.ndarray | None = None,
+                  scen: np.ndarray | None = None, source: str | None = None) -> tuple[float, str]:
     """Change in residents living in the hottest 10% of populated cells (threshold fixed at baseline).
 
     New residents (infill and edge growth) are added to their cells and given the study area's mix of
     age and sex. Returns the change in all residents and a note with the vulnerable groups."""
-    base = heat_index(grid, grid.cls, 0)
-    scen = heat_index(grid, sc.cls, lv.roofs)
+    if base is None or scen is None:
+        base = heat_index(grid, grid.cls, 0)
+        scen = heat_index(grid, sc.cls, lv.roofs)
     total = grid.pop["pop_total"]
     populated = (total > 0) & ~np.isnan(base)
     if not populated.any():
@@ -229,7 +279,8 @@ def heat_exposure(grid: Grid, sc: Scenario, lv: Levers) -> tuple[float, str]:
     note = (f"Of the change: children 0–4 {fmt(out['pop_0_4'])}, aged 65+ {fmt(out['pop_65plus'])}, "
             f"aged 80+ {fmt(out['pop_80plus'])}, women {fmt(out['pop_women'])}. "
             f"Baseline: {exposed:,.0f} residents in these cells. "
-            + ("Landsat summer surface temperature 2022–2026; scenario changes estimated from class averages"
+            + (source if source else
+               "Landsat summer surface temperature 2022–2026; scenario changes estimated from class averages"
                if grid.lst is not None else "Heat index is a placeholder until Landsat and InVEST"))
     return out["pop_total"], note
 

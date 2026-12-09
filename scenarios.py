@@ -8,7 +8,7 @@ from dataclasses import asdict, dataclass
 
 import numpy as np
 
-from grid import ARABLE, CANOPY, DENSE, GRASS, GREEN, IND, LOW, WET, WET_SUITABLE_SOILS, Grid
+from grid import ARABLE, CANOPY, DENSE, GRASS, GREEN, IND, LOW, WATER, WET, WET_SUITABLE_SOILS, Grid
 
 RESIDENTS_PER_CELL = 120  # new residents housed per converted cell (illustrative)
 EDGE_CAPACITY_CELLS = 70  # edge cells available when growth is unrestricted
@@ -22,6 +22,7 @@ class Levers:
     canopy: int = 15          # % of eligible cells converted to tree canopy
     roofs: int = 20           # % of eligible roofs greened
     wetland_ha: int = 60      # ha of farmland restored to wetland
+    corridor: tuple = ()      # flat cell indices drawn on the map as a green corridor (become tree canopy)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -91,6 +92,14 @@ def apply_levers(grid: Grid, lv: Levers) -> Scenario:
         cand = np.where(np.isin(flat_base, (GREEN, LOW)) & (flat == flat_base))[0]
     cand = cand[np.argsort(noise[cand], kind="stable")]
     n_canopy = _take(cls, cand, round(cand.size * lv.canopy / 100), CANOPY).size
+
+    # 3b. Drawn green corridor: the chosen cells become tree canopy, except water, wetland and cells
+    #     already changed by the levers above.
+    if lv.corridor:
+        flat = cls.reshape(-1)
+        idx = np.asarray([i for i in lv.corridor if 0 <= i < flat.size], dtype=int)
+        idx = idx[grid.mask.reshape(-1)[idx] & (flat[idx] == flat_base[idx]) & ~np.isin(flat_base[idx], (WATER, WET, CANOPY))]
+        n_canopy += _take(cls, idx, idx.size, CANOPY).size
 
     # 4. Wetland restoration on floodplain farmland, closest to the river first.
     #    With the soil map loaded, wet soils (peat, gyttja, clay and silt, alluvium) come before dry ones.

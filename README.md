@@ -1,8 +1,8 @@
-# NBS-CarbonSim: user interface (v0.3)
+# NBS-CarbonSim (v1.0 release candidate)
 
 Streamlit interface for NBS-CarbonSim, a spatial decision-support prototype for comparing land-use and nature-based solution (NBS) scenarios. This version implements the full interface from Section 10 of the technical design document, on real NMD-based grids for Stockholm and Kristianstad.
 
-> **Status:** the interface is complete and working. **Both Stockholm and Kristianstad run on real 100 m grids** built from NMD2023 v2.1 land cover and tree canopy, drawn on a real basemap. Carbon, transport and farmland results come from their own modules; **air-temperature and nutrient results are still illustrative placeholders**, not model output.
+> **Status:** feature-complete. Both presets run on real 100 m grids from Swedish open data. Carbon, transport and farmland are computed live from cited parameters; air temperature and nutrients come from surrogates trained on InVEST Urban Cooling and NDR runs, with their test errors shown. Still open before version 1.0: the planner workshops (`WORKSHOP.md`), the SMHI air-temperature check, a comparison of nutrient loads with measurements, and the project team's agreement on the farmland weights.
 
 ## Run it
 
@@ -36,7 +36,14 @@ All files sit in one flat folder.
 | `make_kristianstad_core.py` | Rebuilds the core from the SCB urban-area and Naturvårdsverket Ramsar files (not stored in the repository) |
 | `grid.py` | Synthetic 100 m analysis grid for the Kristianstad preset; class codes and colours (design doc §5) |
 | `scenarios.py` | Rule-based scenario generator: infill, edge growth with fixed housing demand, canopy, wetlands (§5.3) |
-| `kpis.py` | The eight results, out-of-range check and map layers. Carbon comes from `carbon.py`, transport from `transport.py`; **air-temperature and nutrient coefficients are still placeholders** (§7) |
+| `kpis.py` | The eight results and the out-of-range check. Carbon from `carbon.py`, transport from `transport.py`, farmland from `farmland.py`, air temperature and nutrients from `surrogate.py` |
+| `surrogate.py` | InVEST surrogates (§9): per-cell change in air temperature and N and P export from the land-cover change around each cell; files `surrogate_<place>.npz`, `surrogate_<place>_<target>.joblib`, scores in `surrogate_metrics.json` |
+| `scenario_lulc.py` | How a scenario changes the land cover inside a cell (templates per class, green roofs); shared by the app and the training pipeline; templates in `surrogate_templates_<place>.json` |
+| `exports.py` | GeoPackage of the scenario grid, two-page PDF summary, settings JSON (also loaded back) |
+| `engine_client.py`, `.github/workflows/full_engine.yml`, `run_scenario_job.py` | Full-engine runner (§9): the app starts InVEST on GitHub Actions for one scenario and shows the result next to the surrogate's |
+| `nbs_costs.csv` | Construction cost per hectare of wetlands, tree canopy and green roofs, with sources; used by the optimiser's cost ceiling |
+| `test_scenarios.py`, `test_surrogate.py`, `test_regression.py`, `regression_reference.json`, `test_app.py`, `.github/workflows/ci.yml` | Tests run on every push: modules, surrogates and exports, fixed-scenario regression, and the app itself |
+| `Dockerfile`, `WORKSHOP.md` | Server deployment; planner workshop script and feedback log |
 | `carbon.py` | Carbon module (§6): stocks in four pools per cell, one-off transition change, change in annual net flux (CO₂, CH₄, N₂O), Monte Carlo ranges (500 draws) |
 | `carbon_params.csv` | The 34 carbon parameters, each with low, central and high values and a source (IPCC Wetlands Supplement, IPCC 2006/2019, Swedish NFI and soil inventories, Nowak et al. 2013) |
 | `test_carbon.py` | Unit tests for the carbon module (`python -m pytest test_carbon.py`) |
@@ -46,11 +53,11 @@ All files sit in one flat folder.
 | `farmland_weights.csv` | Weights per quality level and for pasture, with low and high values; the model's own, awaiting agreement with the project team |
 | `test_farmland.py` | Unit tests for the farmland module |
 | `test_transport.py` | Unit tests for the transport module, including that the fit reproduces both municipal averages |
-| `invest_runs.py`, `calibrate_cooling.py`, `train_lst_model.py`, `gee_ndr_inputs.js` | Phase C pipeline (not used by the app): InVEST Urban Cooling and NDR runs, cooling calibration against Landsat, the surface-temperature model and the Earth Engine export of NDR inputs (see `PIPELINE.md`) |
+| `invest_runs.py`, `calibrate_cooling.py`, `train_lst_model.py`, `gee_ndr_inputs.js`, `run_training_set.py`, `train_surrogates.py` | Phase C pipeline (not used by the app): training set and surrogate training, InVEST Urban Cooling and NDR runs, cooling calibration against Landsat, the surface-temperature model and the Earth Engine export of NDR inputs (see `PIPELINE.md`) |
 | `biophysical_cooling.csv`, `biophysical_ndr.csv`, `cooling_settings.json` | InVEST inputs per NMD class and run settings, with sources |
 | `cooling_calibration.json`, `lst_model_metrics.json` | Calibration and model scores |
 | `benchmark_invest_carbon.py` | Compares the carbon stock with the InVEST Carbon model; run where InVEST is installed (see `PIPELINE.md`) |
-| `optimiser.py` | Placeholder search with Pareto front and weighted scoring (§9.5) |
+| `optimiser.py` | NSGA-II (`pymoo`) over infill, canopy, green roofs and wetlands, with land budget, cost ceiling and housing constraints; Pareto front and weighted scoring (§9.5) |
 | `ui.py` | Styling, results cards, legend and the Plotly map |
 | `config.toml` | Streamlit theme; copy to `.streamlit/` for deployment |
 | `requirements.txt` | Python dependencies of the app (Streamlit Cloud installs these) |
@@ -72,26 +79,26 @@ Municipal boundaries: Kommungränser Sverige. Urban-area boundary: SCB. Ramsar s
 
 ## What works
 
-- **Map and impacts:** the real grid on an OpenStreetMap or satellite basemap with an opacity control; eight map layers (land cover, residents, summer surface temperature, soil type, heat mitigation, nutrient retention, farmland from field blocks, and farmland quality in Kristianstad), a swipe slider between baseline and scenario, changed-cell outlines and cell hover details.
-- **Eight results cards:** net carbon flux, change in carbon stock, avoided transport emissions, hot-day air temperature, residents in the hottest 10% of cells, N and P export, quality-weighted arable land lost and greenfield land take. Each card shows a range and is tagged Exact or Emulated.
-- **Warnings:** unhoused residents when infill and edge restriction cannot meet the housing target; out-of-range alert when levers exceed the surrogate's training range.
+- **Map and impacts:** the real grid on an OpenStreetMap or satellite basemap with an opacity control; map layers for land cover, residents, summer surface temperature, hot-day air temperature and nitrogen export (InVEST surrogates), soil type, farmland from field blocks and farmland quality (Kristianstad); a swipe slider between baseline and scenario, changed-cell outlines and station markers.
+- **Eight results cards:** net carbon flux, change in carbon stock, avoided transport emissions, hot-day air temperature, residents in the hottest 10% of cells, N and P export, quality-weighted arable land lost and greenfield land take. Each card shows a range and is tagged Exact or Emulated; emulated cards show their test score.
+- **Warnings:** unhoused residents; out-of-range alert when a lever or the study area lies outside what the surrogates were trained on, with a full-engine check.
+- **Green corridor:** switch on *Draw a green corridor* and lasso cells on the map; they become tree canopy.
 - **Accounting settings:** period, GWP set and electric-car share change the results.
-- **Scenarios:** save up to four. Compare shows them as cards with their lever settings, an indicator table with coloured values and bars, and plain-language trade-off notes.
-- **Optimise:** three cards as in the mockup. Set a land budget and objective weights, run the search, then click any green dot on the trade-off chart to inspect that placement. The best weighted option is preselected. "Load as scenario" sets the sidebar levers; "Add to compare" saves it as a scenario.
-- **Export:** scenario settings (JSON) and results (CSV). GeoPackage and PDF exports are shown but disabled until real data is connected.
-- **Method:** data sources, how each result is calculated, surrogate performance placeholders and limitations.
+- **Scenarios:** save up to four, compare them side by side, and download or load them as JSON.
+- **Optimise:** NSGA-II on the same engine, with land budget and cost ceiling; click any Pareto-optimal dot to inspect it and load it as a scenario.
+- **Full engine:** runs InVEST on the current scenario on GitHub Actions (about 5 minutes) and shows its results next to the surrogate's. Needs a GitHub token in `.streamlit/secrets.toml` (see `engine_client.py`) and the `engine_inputs.zip` release asset.
+- **Export:** settings (JSON), results (CSV), scenario grid (GeoPackage) and a two-page summary (PDF).
+- **Method:** data sources and licences, how each result is calculated, surrogate test scores, parameter tables and limitations.
 
-## What is still placeholder
+## Still open before version 1.0
 
-| Item | Replaced by |
+| Item | How |
 | --- | --- |
-| Synthetic grid in `grid.py` | Pipeline grid from NMD, SGU, Jordbruksverket and SCB data (§4–5) |
-| Coefficients in `kpis.py` | Cooling and nutrients from InVEST and the surrogate (§7, §9) |
-| Cooling and nutrient results | Surrogate trained on InVEST Urban Cooling and NDR runs (§7, §9) |
-| `optimiser.py` random search | NSGA-II (`pymoo`) on the surrogate (§9.5) |
-| Values marked [TBD] or [CONFIRM] | Validation results and licence checks (§11, §14) |
-
-Every placeholder is isolated in one module, so each can be swapped without touching `app.py`.
+| Planner workshops in Stockholm and Kristianstad | `WORKSHOP.md`; fix the severity-1 issues, then tag v1.0 |
+| Reference air temperature and heat-island size (27 °C, 3 °C are judgement) | SMHI station data on hot days; rerun steps 7–9 |
+| Nutrient loads not compared with measurements | S-HYPE loads per SVAR sub-catchment, or measured loads over whole upstream catchments |
+| Farmland weights | Agreement with the project team |
+| Electric-car emission factor | A cited Swedish electricity factor |
 
 ## Real grids (Stockholm and Kristianstad)
 

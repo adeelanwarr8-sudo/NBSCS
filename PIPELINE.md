@@ -139,7 +139,7 @@ Runs Urban Cooling for 10 weight sets × 2 cooling distances, averages the air t
 | 0.2, 0.2, 0.6 | 450 m | 0.68 | 0.62 |
 | **0.1, 0.1, 0.8 (chosen)** | **450 m** | **0.73** | **0.62** |
 
-The chosen weights are written to `cooling_settings.json`. Check on Stockholm, which was not used for calibration (17,085 cells): ρ 0.62 with the chosen weights against 0.53 with the InVEST defaults, so the calibration carries over, with a smaller gain. Caveat: Landsat measures the surface near 10:00, when evaporation dominates; the model predicts air temperature in the afternoon. A check against SMHI air-temperature stations remains to be done.
+The chosen weights are written to `cooling_settings.json`. Check on Stockholm, which was not used for calibration (21,651 cells): ρ 0.64 with the chosen weights against 0.31 with the InVEST defaults (built-up cells 0.54 against 0.45), so the calibration carries over. Caveat: Landsat measures the surface near 10:00, when evaporation dominates; the model predicts air temperature in the afternoon. A check against SMHI air-temperature stations remains to be done.
 
 ### Land surface temperature model
 
@@ -177,13 +177,71 @@ Baseline result, Kristianstad core (16,507 ha, 30 m DEM, 45 SVAR sub-catchments,
 | Nitrogen (surface + subsurface) | 88 t per year | 5.3 kg |
 | Phosphorus (surface) | 0.72 t per year | 0.04 kg |
 
-Stockholm municipality (13,794 ha of land, 27 SVAR sub-catchments, 10 s): nitrogen 17 t per year (1.3 kg per ha), phosphorus 0.66 t per year (0.05 kg per ha). Highest per ha: Igelbäcken (2.4 kg N). Sewage treatment plants and combined-sewer overflows are not in the model; NDR covers land-based losses only.
+Stockholm municipality (15,798 ha of land, 27 SVAR sub-catchments, 10 s): nitrogen 19 t per year (1.2 kg per ha), phosphorus 0.72 t per year (0.05 kg per ha). Highest per ha: Igelbäcken (2.4 kg N). Sewage treatment plants and combined-sewer overflows are not in the model; NDR covers land-based losses only.
 
 Neither study area is validated against measurements yet: no monitoring station has its whole upstream catchment inside the modelled area. The cheaper check is SMHI's S-HYPE loads per SVAR sub-catchment (Vattenwebb, "Modelldata per område").
 
 Per sub-catchment results, with SMHI names, are in `ndr_baseline.json`; several are named after monitoring stations (Vinnöån, Nymölla), but those stations measure much larger upstream areas (199 and 352 km²) than the local sub-catchments.
 
 Nitrogen sits in the range expected for southern Swedish river basins once retention is taken out. Phosphorus looks low, probably because only surface transport is modelled and arable P retention is set high; to check against monitoring data before the surrogate is trained.
+
+## Phase C, step 8: training set
+
+```
+python run_training_set.py --place kristianstad --nmd K_NMD2023bas_v2_1.tif \
+    --canopy K_NMD2023_Objekt_tackning_hojdintervall_5_till_45_v1_0.tif --aoi aoi_kristianstad_core.geojson \
+    --dem K_DEM_GLO30.tif --runoff K_PRECIP_ERA5L_2015_2024.tif --watersheds K_SVAR.gpkg --work runs/training --n 60
+python run_training_set.py --place stockholm --nmd STOCKHOLM_NMD2023bas_v2_1.tif \
+    --canopy S_NMD2023_Objekt_tackning_hojdintervall_5_till_45_v1_0.tif --aoi aoi_stockholm_municipality.geojson \
+    --dem S_DEM_GLO30.tif --runoff S_PRECIP_ERA5L_2015_2024.tif --watersheds S_SVAR.gpkg --work runs/training --n 60
+```
+
+Run in the InVEST environment. Use the Stockholm NMD clipped to the detailed municipal boundary (the same files `build_grid.py` used), or part of the municipality has no land cover.
+
+1. Runs Urban Cooling and NDR once for the baseline.
+2. Measures the typical make-up of each class a scenario can create (dense and low-density built-up, tree canopy, wetland) from the baseline 10 m raster: `surrogate_templates_<place>.json`.
+3. Draws 60 lever settings by Latin hypercube over the app's slider ranges (`LEVER_RANGES`), plus the baseline.
+4. Places each with the app's scenario generator, writes it into the 10 m land cover (`scenario_lulc.burn`; green roofs become code 59) and runs both InVEST models; about 30 s per scenario. Results per 100 m cell go to `<work>/<place>/scen_<i>.npz`.
+
+The script skips scenarios already done, so it can be stopped and restarted (`--max-minutes`).
+
+## Phase C, step 9: surrogates
+
+```
+python train_surrogates.py --work runs/training --places kristianstad stockholm
+```
+
+One gradient-boosting model per study area and result (air temperature, N export, P export) learns the change per cell from the cell's land-cover make-up before and after, the change averaged over about 500 m, 1.1 km and 2.1 km, and the cell's baseline InVEST values. Cells more than about 750 m from any change keep their baseline values. Every fifth scenario is held out. Writes `surrogate_<place>.npz`, `surrogate_<place>_<target>.joblib` and `surrogate_metrics.json`; the app reads these. Scores on the held-out scenarios are in `surrogate_metrics.json` and on the Method tab.
+
+Prediction runs single-threaded on purpose (`threadpoolctl`): on small batches it is about ten times faster than OpenMP, which keeps one scenario at about 0.1 s and an optimiser run at about 30 s.
+
+Scores on held-out scenarios (12 per study area, December 2026):
+
+| Study area | Result | R², result shown in the app | Mean error | R², cells |
+|---|---|---|---|---|
+| Kristianstad core | Air temperature where residents live | 0.99 | 0.0008 °C | 0.97 |
+| | N export | 0.94 | 15 kg per year | 0.91 |
+| | P export | 0.97 | 0.7 kg per year | 0.85 |
+| Stockholm | Air temperature where residents live | 0.98 | 0.0012 °C | 0.98 |
+| | N export | 0.94 | 36 kg per year | 0.99 |
+| | P export | 0.99 | 1.5 kg per year | 0.91 |
+
+N export is just below the 0.95 target in both areas; more training scenarios (step 8 `--n`) are the first fix.
+
+## Phase C, step 10: full-engine runner
+
+1. Pack the baseline inputs once: `python run_scenario_job.py --pack runs/training --inputs engine_inputs`, zip the folder as `engine_inputs.zip` (about 17 MB).
+2. On GitHub, create a release with the tag `engine-inputs` and attach `engine_inputs.zip`.
+3. Create a fine-grained token with *Actions: read and write* on the repository, and add to the app's secrets (Streamlit Cloud: *Settings → Secrets*):
+
+```
+[github]
+token = "github_pat_..."
+repo = "your-account/NBSCS"
+branch = "main"
+```
+
+The app's *Full engine (InVEST)* panel then starts `.github/workflows/full_engine.yml`, which installs InVEST with micromamba (cached after the first run), runs `run_scenario_job.py` and stores `result.json` as an artifact; the app shows InVEST's results next to the surrogate's. A run takes about 5 minutes. Custom areas must lie inside the preset areas' engine inputs.
 
 ## Benchmark the carbon module against InVEST
 

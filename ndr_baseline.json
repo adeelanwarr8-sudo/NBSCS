@@ -335,14 +335,14 @@
     "units": "kg per year; per-ha values are kg per ha per year",
     "study_area": {
       "n_total_export": {
-        "kg_per_year": 17457,
-        "kg_per_ha": 1.266,
-        "ha": 13794
+        "kg_per_year": 18952,
+        "kg_per_ha": 1.2,
+        "ha": 15798
       },
       "p_surface_export": {
-        "kg_per_year": 662,
-        "kg_per_ha": 0.048,
-        "ha": 13794
+        "kg_per_year": 724,
+        "kg_per_ha": 0.046,
+        "ha": 15798
       }
     },
     "watersheds": [
@@ -350,7 +350,7 @@
         "ws_id": 1,
         "name": "Brunnsviken",
         "km2": 3.8,
-        "n_total_export": 24,
+        "n_total_export": 25,
         "p_surface_export": 1.0
       },
       {
@@ -364,8 +364,8 @@
         "ws_id": 3,
         "name": "Utloppet av Judarn",
         "km2": 2.4,
-        "n_total_export": 331,
-        "p_surface_export": 7.0
+        "n_total_export": 369,
+        "p_surface_export": 7.8
       },
       {
         "ws_id": 4,
@@ -385,7 +385,7 @@
         "ws_id": 6,
         "name": "Utloppet av Ältasjön",
         "km2": 1.9,
-        "n_total_export": 115,
+        "n_total_export": 122,
         "p_surface_export": 2.4
       },
       {
@@ -393,7 +393,7 @@
         "name": "Utloppet av Långsjön",
         "km2": 1.2,
         "n_total_export": 11,
-        "p_surface_export": 0.4
+        "p_surface_export": 0.3
       },
       {
         "ws_id": 8,
@@ -406,14 +406,14 @@
         "ws_id": 9,
         "name": "Bällstaån",
         "km2": 18.9,
-        "n_total_export": 2332,
-        "p_surface_export": 86.3
+        "n_total_export": 2379,
+        "p_surface_export": 88.5
       },
       {
         "ws_id": 10,
         "name": "Mynnar i Magelungen",
         "km2": 17.4,
-        "n_total_export": 1763,
+        "n_total_export": 1774,
         "p_surface_export": 65.5
       },
       {
@@ -427,43 +427,43 @@
         "ws_id": 12,
         "name": "Igelbäcken",
         "km2": 11.8,
-        "n_total_export": 2843,
+        "n_total_export": 2849,
         "p_surface_export": 36.6
       },
       {
         "ws_id": 13,
         "name": "Utloppet av Söderbysjön",
         "km2": 1.3,
-        "n_total_export": 56,
-        "p_surface_export": 1.8
+        "n_total_export": 70,
+        "p_surface_export": 2.1
       },
       {
         "ws_id": 14,
         "name": "Utloppet av Dammtorpssjön",
         "km2": 0.0,
-        "n_total_export": 0,
+        "n_total_export": 1,
         "p_surface_export": 0.0
       },
       {
         "ws_id": 15,
         "name": "Utloppet av Sicklasjön",
         "km2": 4.8,
-        "n_total_export": 356,
-        "p_surface_export": 10.4
+        "n_total_export": 373,
+        "p_surface_export": 10.6
       },
       {
         "ws_id": 16,
         "name": "Mälaren",
         "km2": 17.3,
-        "n_total_export": 1959,
-        "p_surface_export": 110.9
+        "n_total_export": 2038,
+        "p_surface_export": 111.9
       },
       {
         "ws_id": 17,
         "name": "Utloppet av Magelungen",
         "km2": 6.4,
-        "n_total_export": 109,
-        "p_surface_export": 2.7
+        "n_total_export": 147,
+        "p_surface_export": 3.0
       },
       {
         "ws_id": 18,
@@ -476,64 +476,64 @@
         "ws_id": 19,
         "name": "Mynnar i Drevviken",
         "km2": 0.9,
-        "n_total_export": 14,
-        "p_surface_export": 0.8
+        "n_total_export": 45,
+        "p_surface_export": 1.7
       },
       {
         "ws_id": 20,
         "name": "Utloppet av Drevviken",
         "km2": 12.7,
-        "n_total_export": 855,
-        "p_surface_export": 24.9
+        "n_total_export": 876,
+        "p_surface_export": 25.6
       },
       {
         "ws_id": 21,
         "name": "Mälaren",
         "km2": 10.5,
-        "n_total_export": 40,
-        "p_surface_export": 2.0
+        "n_total_export": 50,
+        "p_surface_export": 2.1
       },
       {
         "ws_id": 22,
         "name": "Mälaren",
         "km2": 4.6,
-        "n_total_export": 238,
-        "p_surface_export": 14.1
+        "n_total_export": 251,
+        "p_surface_export": 15.3
       },
       {
         "ws_id": 23,
         "name": "Mälaren",
         "km2": 29.4,
-        "n_total_export": 1288,
-        "p_surface_export": 45.2
+        "n_total_export": 1558,
+        "p_surface_export": 50.0
       },
       {
         "ws_id": 24,
         "name": "Mälaren",
         "km2": 11.4,
-        "n_total_export": 516,
-        "p_surface_export": 37.9
+        "n_total_export": 994,
+        "p_surface_export": 65.7
       },
       {
         "ws_id": 25,
         "name": "Mynnar i Strömmen",
         "km2": 0.1,
-        "n_total_export": 17,
-        "p_surface_export": 1.6
+        "n_total_export": 14,
+        "p_surface_export": 1.3
       },
       {
         "ws_id": 26,
         "name": "Strömmen",
         "km2": 14.8,
-        "n_total_export": 916,
-        "p_surface_export": 58.3
+        "n_total_export": 1168,
+        "p_surface_export": 74.9
       },
       {
         "ws_id": 27,
         "name": "Lilla Värtan",
         "km2": 14.1,
-        "n_total_export": 440,
-        "p_surface_export": 11.6
+        "n_total_export": 606,
+        "p_surface_export": 17.1
       }
     ]
   }
