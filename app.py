@@ -264,11 +264,16 @@ def full_engine_panel(grid, study, lv, custom: bool):
                 st.button("Check again", width="stretch")
                 return
         r = job["result"]
+        rows = [("Hot-day air temperature, °C where residents live", r["cool_c"], r["surrogate"]["cool_c"], 3),
+                ("N export, kg per year", r["n_exp_kg"], r["surrogate"]["n_exp_kg"], 0),
+                ("P export, kg per year", r["p_exp_kg"], r["surrogate"]["p_exp_kg"], 1)]
+        if "hot_residents" in r:
+            rows.insert(1, ("Residents in hottest 10% of cells", r["hot_residents"], None, 0))
         st.dataframe(pd.DataFrame([
-            ["Hot-day air temperature, °C where residents live", r["cool_c"], r["surrogate"]["cool_c"]],
-            ["N export, kg per year", r["n_exp_kg"], r["surrogate"]["n_exp_kg"]],
-            ["P export, kg per year", r["p_exp_kg"], r["surrogate"]["p_exp_kg"]],
-        ], columns=["Result", "InVEST", "Surrogate"]), hide_index=True, width="stretch")
+            [name, fmt(a, d), fmt(b, d) if b is not None else "see card",
+             f"{100 * (b - a) / abs(a):+.0f}%" if b is not None and abs(a) > 1e-12 else ""]
+            for name, a, b, d in rows], columns=["Result", "InVEST", "Surrogate", "Surrogate vs InVEST"]),
+            hide_index=True, width="stretch")
         st.caption(f"InVEST on {r['cells_covered']:,} of {r['cells_in_area']:,} cells; ran in {r['minutes']} min.")
 
 
