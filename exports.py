@@ -127,7 +127,7 @@ def summary_pdf(grid: Grid, sc, lv: Levers, kpis, settings: dict, study_name: st
         fig.legend(handles, [CLASSES[c][0] for c in CLASS_ORDER], loc="lower center", ncol=5, fontsize=8, frameon=False)
         fig.text(0.05, 0.04, "Method: 100 m cells from NMD2023 land cover and Swedish open data. Carbon, transport and "
                  "farmland are computed from cited parameters; cooling and nutrients from surrogates trained on InVEST "
-                 "Urban Cooling and NDR runs. Dark squares mark changed cells. Full method: the app's Method tab.",
+                 "Urban Cooling and NDR runs. Dark squares mark changed cells. Data sources: the app's Data sources tab.",
                  fontsize=7, color="#444", wrap=True)
         pdf.savefig(fig)
         plt.close(fig)

@@ -158,7 +158,7 @@ ul.measure-list { list-style: none; padding-left: 0 !important; }
 """
 
 
-def kpi_cards(kpis: list[Kpi], emulated_error: str = "see Method tab") -> str:
+def kpi_cards(kpis: list[Kpi], emulated_error: str = "error not available") -> str:
     out = ['<div class="kpi-grid">']
     for k in kpis:
         if abs(k.central) < 1e-9:

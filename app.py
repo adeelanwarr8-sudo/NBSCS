@@ -24,7 +24,7 @@ import exports
 import surrogate
 
 from grid import COLS, ROWS, build_kristianstad, load_real_grid
-from kpis import TRAINING_RANGE, Accounting, compute_kpis, fmt, out_of_range
+from kpis import Accounting, compute_kpis, fmt, out_of_range
 from optimiser import search
 from scenarios import Levers, apply_levers
 from ui import (CSS, real_grid_map, study_area_map, compare_table_html, kpi_cards, legend_html, map_figure, notes_html, scenario_cards_html,
@@ -367,14 +367,14 @@ with head_r:
 with st.expander("About this tool", expanded=True):
     st.markdown(INTRO_HTML, unsafe_allow_html=True)
 
-tab_map, tab_cmp, tab_opt, tab_method = st.tabs(["Map and impacts", "Compare", "Optimise", "Method"])
+tab_map, tab_cmp, tab_opt, tab_method = st.tabs(["Map and impacts", "Compare", "Optimise", "Data sources"])
 
 SURVEY_TYPES = {2: "field survey 1:25 000 (±25 m)", 3: "image interpretation 1:50 000 (±50–100 m)",
                 4: "field survey 1:50 000 (±50–75 m)", 5: "image interpretation 1:100 000 (±100–200 m)"}
 
 
 def soil_survey_text(g) -> str:
-    """Share of the study area's land cells by SGU survey method, e.g. for the Method tab."""
+    """Share of the study area's land cells by SGU survey method, e.g. for the Data sources tab."""
     if g.soil_maptype is None:
         return "1:25 000–1:100 000 maps, aggregated to 100 m"
     land = g.mask & (g.soil_maptype > 0)
@@ -712,107 +712,37 @@ with tab_opt:
 
 # ---------------- tab 4: method ----------------
 with tab_method:
-    st.markdown(f"### Method · {study.municipality}")
-    _sm = surrogate.metrics(grid.place) if grid.real else None
-    st.caption(f"Engine {exports.ENGINE} · surrogates "
-               + (f"trained {_sm['trained']} on {_sm['scenarios_train']} InVEST runs" if _sm else "not trained for this area"))
-    m_left, m_right = st.columns([1.6, 1], gap="large")
-    with m_left:
-        st.markdown("#### Data sources")
-        st.dataframe(pd.DataFrame([
-            ["Land cover, tree canopy and height", "NMD2023 v2.1 base layer and object height/cover layer, Naturvårdsverket", "10 m, aggregated to 100 m", "CC0 (open)"],
-            ["Soil type (peat vs. mineral)", "SGU Jordarter 1:25 000–1:100 000 (main and thin surface layers)",
-             soil_survey_text(grid) if grid.soil is not None
-             else f"Not yet loaded for {study.municipality}", "CC0 (open)"],
-            ["Farmland and quality class", "Jordbruksverket field blocks (jordbruksblock), 2025; quality: soil-based indicator from "
-             "SLU's DSMS 2025 (clay, sand, organic flag; Piikki & Söderström 2019), as the official åkermarksklassning exists only "
-             "as a 1970s map" + ("" if grid.fq_weight is not None else f" (indicator not available for {study.municipality})"),
-             "Block polygons, aggregated to 100 m" if grid.farm is not None else f"Not yet loaded for {study.municipality}",
-             "Open data (Jordbruksverket); DSMS CC BY 4.0 (SLU)"],
-            ["Land surface temperature", "Landsat 8/9 Collection 2", "30 m", "Open"],
-            ["Land surface temperature, summer", "Landsat 8 and 9, June–August 2022–2026, median of clear scenes (Earth Engine); "
-             "brightness temperature with NDVI-based emissivity, calibrated to the USGS Collection 2 product, which has gaps in Stockholm",
-             "30 m, averaged to 100 m" if grid.lst is not None else f"Not yet loaded for {study.municipality}",
-             "Public domain (USGS)"],
-            ["Hot-day air temperature (InVEST Urban Cooling)", "NMD land cover with Kc and albedo from FAO-56 and Oke (1987); "
-             "shade per class from NMD objects 5–45 m; weights calibrated on Landsat; reference temperature 27 °C and "
-             "urban heat island 3 °C are judgement until checked against SMHI stations", "10 m, averaged to 100 m", "—"],
-            ["Public-transport stations (rail, metro, tram, bus terminal)", "OpenStreetMap via Overpass, December 2026; ferries left out",
-             "Points; distance to nearest station per 100 m cell" if grid.stations else f"Not yet loaded for {study.municipality}",
-             "ODbL (© OpenStreetMap contributors)"],
-            ["Elevation, rainfall and catchments (InVEST NDR)", "Copernicus GLO-30 DEM; ERA5-Land mean annual precipitation "
-             "2015–2024; SMHI SVAR 2022 sub-catchments", "30 m; 9 km resampled to 30 m; polygons",
-             "Copernicus DEM licence; Copernicus licence; SMHI open data"],
-            ["Population (total, by sex, by five-year age group)", "SCB statistik på rutor, 31 December 2025",
-             "1 km squares spread to 100 m by building share; border squares scaled by area inside the municipality"
-             if grid.pop is not None else f"Not yet loaded for {study.municipality}", "Open data (SCB)"],
-            ["Car travel", "Kolada (from Trafikanalys): km per car and cars per 1,000 residents, 2024; Ewing & Cervero (2010)",
-             "Municipality", "Open data"],
-        ], columns=["Layer", "Source", "Resolution", "Licence"]), hide_index=True, width="stretch")
-    with m_right:
-        st.markdown("#### Surrogate performance")
-        if _sm:
-            _t = _sm["targets"]
-            st.dataframe(pd.DataFrame([
-                ["Hot-day air temperature (°C, residents)", _t["t_air"]["result_r2"], _t["t_air"]["result_mae"], _t["t_air"]["cell_r2"]],
-                ["N export (kg per year)", _t["n_exp"]["result_r2"], _t["n_exp"]["result_mae"], _t["n_exp"]["cell_r2"]],
-                ["P export (kg per year)", _t["p_exp"]["result_r2"], _t["p_exp"]["result_mae"], _t["p_exp"]["cell_r2"]],
-            ], columns=["Result", "R² (result)", "Mean error", "R² (cells)"]), hide_index=True, width="stretch")
-            _rng = ", ".join(f"{k} {lo}–{hi}" for k, (lo, hi) in TRAINING_RANGE.items())
-            st.caption(f"Held-out test: {_sm['scenarios_test']} scenarios never seen in training (InVEST run on each). "
-                       f"Target R² ≥ 0.95. Training range: {_rng}. Ranges on the cards are ± twice the test error.")
-        else:
-            st.info("No surrogate is trained for this study area: cooling and nutrient results are illustrative. "
-                    "Use the full engine, or train one (PIPELINE.md, steps 8–9).")
-
-    st.markdown("#### How each result is calculated")
+    st.markdown('<div class="section-head"><div><div class="sec-label">Data</div>'
+                f'<div class="card-title">Data sources · {study.municipality}</div></div>'
+                '<div class="card-sub">Every layer the model uses, with its resolution and licence</div></div>',
+                unsafe_allow_html=True)
     st.dataframe(pd.DataFrame([
-        ["Net carbon flux", "Change in ongoing rates (tree growth, forest removals, drained and rewetted peat, wetland CH₄) plus the one-off stock change spread over the accounting period", "Exact",
-         "CO₂, CH₄ and N₂O, IPCC AR5 GWP by default; peat from the SGU soil map; range = 5th–95th percentile of 500 parameter draws"],
-        ["Change in carbon stock", "Four pools (above- and below-ground biomass, dead organic matter, soil) per cell, InVEST Carbon logic; one-off change from converting land", "Exact",
-         "Swedish forest and farmland soil data, else IPCC Tier 1; biomass losses at once, tree gains only through growth; newly built land loses soil carbon on its sealed share and gets no lawn credit"],
-        ["Avoided transport emissions", "Infill residents × (car km at the town edge − car km where they live) × fleet emission factor; car km per resident = log-linear function of residents per km² (1 km), distance to the centre and to the nearest station", "Exact (proxy)",
-         "Ewing & Cervero (2010) elasticities −0.04, +0.22, +0.05; intercept fitted so each municipality's mean equals its registered car km per resident in 2024 (Stockholm 4,293, Kristianstad 6,273 km); fleet factor mixes 135 g/km non-electric and 10 g/km electric by the slider; range = 5th–95th percentile of 200 draws"],
-        ["Hot-day air temperature", "Resident-weighted change in afternoon air temperature on a hot day (residents after the scenario); surrogate of InVEST Urban Cooling", "Emulated",
-         "Cooling weights calibrated on Landsat (shade 0.1, albedo 0.1, evapotranspiration 0.8); changed cells take the typical make-up of their new class; green roofs as Kc 0.5, albedo 0.2"],
-        ["Residents in hottest 10% of cells", "Change in residents living in the 10% hottest populated cells by InVEST air temperature (baseline threshold); new homes add residents", "Emulated", "Also reported for children 0–4, aged 65+ and 80+, and women"],
-        ["N and P export", "Change in nitrogen and phosphorus reaching streams; surrogate of InVEST NDR (30 m DEM, SMHI sub-catchments)", "Emulated",
-         "Arable 30 kg N, 0.48 kg P per ha (SLU normal leaching); other land from HaV/SMED typical concentrations; sewage plants not included; not yet checked against measured loads"],
-        ["Arable land lost, quality-weighted", "Arable block hectares built on × weight by quality level, plus pasture × 0.3 (farmland.py)", "Exact",
-         "High (class 1) = 1.0, Medium (class 2) = 0.7, Lower (class 3) = 0.4, no soil data 0.7; Stockholm has no quality layer, so arable counts 1.0. Levels from USDA texture: loams and medium clays High, sandy loams Medium, sands, very heavy clays and organic soils Lower. Range = all weights at their low or high value. Land restored to wetland is not counted. Context: Miljöbalken 3 kap. 4 §"],
-        ["Greenfield land take", "Hectares of non-built land converted to built-up", "Exact", "Farmland restored to wetland is reported in the card note as reversible, not as land take"],
-    ], columns=["Result", "Method", "Type", "Main assumption"]), hide_index=True, width="stretch")
-
-    st.markdown("#### Limitations")
-    st.markdown("- No building energy use or embodied carbon of construction.\n"
-                "- Transport is a proxy, not a transport model: elasticities are mostly from US studies, car km "
-                "follow where cars are registered (company cars included), and existing residents' driving is unchanged.\n"
-                "- Some urban carbon values come from studies outside Sweden; their ranges are wider.\n"
-                "- Results outside the surrogate's training range are flagged; run the full engine for those.\n"
-                "- Costs are construction costs only (nbs_costs.csv), used as a ceiling in the optimiser.\n"
-                "- Air temperature: the reference temperature and heat-island size are not yet set from SMHI stations; "
-                "the calibration used Landsat surface temperature, which is not air temperature.\n"
-                "- Nutrients: land-based losses only, not yet compared with measured loads.\n"
-                "- Not yet tested by planners in workshops (plan step 16).")
-    with st.expander("Farmland weights (farmland_weights.csv)"):
-        import farmland as _farmland
-        st.dataframe(pd.DataFrame([{"Parameter": k, "Low": v["low"], "Central": v["central"], "High": v["high"],
-                                    "Unit": v["unit"], "Applies to": v["applies_to"], "Source": v["source"],
-                                    "Note": v["note"]} for k, v in _farmland.load_weights().items()]),
-                     hide_index=True, width="stretch")
-        st.caption(_farmland.MB_NOTE + ". The weights are the model's own and await agreement with the project team.")
-    with st.expander("Transport parameters (transport_params.csv)"):
-        import transport as _transport
-        st.dataframe(pd.DataFrame([{"Parameter": k, "Low": v["low"], "Central": v["central"], "High": v["high"],
-                                    "Unit": v["unit"], "Applies to": v["applies_to"], "Source": v["source"],
-                                    "Note": v["note"]} for k, v in _transport.load_params().items()]),
-                     hide_index=True, width="stretch")
-        st.caption("Intercepts a_stockholm and a_kristianstad are written by fit_vkt.py.")
-    with st.expander("Carbon parameters (carbon_params.csv)"):
-        import carbon as _carbon
-        st.dataframe(pd.DataFrame([{"Parameter": k, "Low": v["low"], "Central": v["central"], "High": v["high"],
-                                    "Unit": v["unit"], "Applies to": v["applies_to"], "Source": v["source"],
-                                    "Note": v["note"]} for k, v in _carbon.load_params().items()]),
-                     hide_index=True, width="stretch")
-        st.caption("Every value has a source. Values marked as judgement in the source or note column are "
-                   "the model's own assumptions and are the first candidates for review.")
+        ["Land cover, tree canopy and height", "NMD2023 v2.1 base layer and object height/cover layer, Naturvårdsverket", "10 m, aggregated to 100 m", "CC0 (open)"],
+        ["Soil type (peat vs. mineral)", "SGU Jordarter 1:25 000–1:100 000 (main and thin surface layers)",
+         soil_survey_text(grid) if grid.soil is not None
+         else f"Not yet loaded for {study.municipality}", "CC0 (open)"],
+        ["Farmland and quality class", "Jordbruksverket field blocks (jordbruksblock), 2025; quality: soil-based indicator from "
+         "SLU's DSMS 2025 (clay, sand, organic flag; Piikki & Söderström 2019), as the official åkermarksklassning exists only "
+         "as a 1970s map" + ("" if grid.fq_weight is not None else f" (indicator not available for {study.municipality})"),
+         "Block polygons, aggregated to 100 m" if grid.farm is not None else f"Not yet loaded for {study.municipality}",
+         "Open data (Jordbruksverket); DSMS CC BY 4.0 (SLU)"],
+        ["Land surface temperature", "Landsat 8/9 Collection 2", "30 m", "Open"],
+        ["Land surface temperature, summer", "Landsat 8 and 9, June–August 2022–2026, median of clear scenes (Earth Engine); "
+         "brightness temperature with NDVI-based emissivity, calibrated to the USGS Collection 2 product, which has gaps in Stockholm",
+         "30 m, averaged to 100 m" if grid.lst is not None else f"Not yet loaded for {study.municipality}",
+         "Public domain (USGS)"],
+        ["Hot-day air temperature (InVEST Urban Cooling)", "NMD land cover with Kc and albedo from FAO-56 and Oke (1987); "
+         "shade per class from NMD objects 5–45 m; weights calibrated on Landsat; reference temperature 27 °C and "
+         "urban heat island 3 °C are judgement until checked against SMHI stations", "10 m, averaged to 100 m", "—"],
+        ["Public-transport stations (rail, metro, tram, bus terminal)", "OpenStreetMap via Overpass, December 2026; ferries left out",
+         "Points; distance to nearest station per 100 m cell" if grid.stations else f"Not yet loaded for {study.municipality}",
+         "ODbL (© OpenStreetMap contributors)"],
+        ["Elevation, rainfall and catchments (InVEST NDR)", "Copernicus GLO-30 DEM; ERA5-Land mean annual precipitation "
+         "2015–2024; SMHI SVAR 2022 sub-catchments", "30 m; 9 km resampled to 30 m; polygons",
+         "Copernicus DEM licence; Copernicus licence; SMHI open data"],
+        ["Population (total, by sex, by five-year age group)", "SCB statistik på rutor, 31 December 2025",
+         "1 km squares spread to 100 m by building share; border squares scaled by area inside the municipality"
+         if grid.pop is not None else f"Not yet loaded for {study.municipality}", "Open data (SCB)"],
+        ["Car travel", "Kolada (from Trafikanalys): km per car and cars per 1,000 residents, 2024; Ewing & Cervero (2010)",
+         "Municipality", "Open data"],
+    ], columns=["Layer", "Source", "Resolution", "Licence"]), hide_index=True, width="stretch")
