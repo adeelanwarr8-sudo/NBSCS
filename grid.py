@@ -18,9 +18,9 @@ CELL_HA = 1.0  # each 100 m cell is 1 ha
 DENSE, LOW, IND, GREEN, CANOPY, FOREST, ARABLE, GRASS, WET, WATER = 1, 2, 3, 5, 6, 7, 8, 9, 10, 11
 
 CLASSES = {
-    DENSE: ("Dense built-up", "#7C828C"),
-    LOW: ("Low-density built-up", "#C7CBD1"),
-    IND: ("Industrial", "#A2968B"),
+    DENSE: ("Dense built-up", "#B2182B"),
+    LOW: ("Low-density built-up", "#F4A582"),
+    IND: ("Industrial", "#8A4F4A"),
     GREEN: ("Urban green", "#B5D6A2"),
     CANOPY: ("Tree canopy", "#4F8F5F"),
     FOREST: ("Forest", "#2C5E43"),

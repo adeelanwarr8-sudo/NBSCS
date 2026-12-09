@@ -27,7 +27,7 @@ from grid import COLS, ROWS, build_kristianstad, load_real_grid
 from kpis import Accounting, compute_kpis, fmt, out_of_range
 from optimiser import search
 from scenarios import Levers, apply_levers
-from ui import (CSS, real_grid_map, study_area_map, compare_table_html, kpi_cards, legend_html, map_figure, notes_html, scenario_cards_html,
+from ui import (CSS, real_grid_map, map_features, study_area_map, compare_table_html, kpi_cards, legend_html, map_figure, notes_html, scenario_cards_html,
                 selected_panel_html)
 
 st.set_page_config(page_title="NBS-CarbonSim", page_icon="🌿", layout="wide", initial_sidebar_state="expanded")
@@ -437,7 +437,8 @@ with tab_map:
                     st.rerun()
             else:
                 st.plotly_chart(fig_map, width="stretch", config={"displayModeBar": False, "scrollZoom": True})
-            st.markdown(legend_html(layer), unsafe_allow_html=True)
+            _stations = stations_for(study.municipality, study.geometry.wkb) if show_st else None
+            st.markdown(legend_html(layer, map_features(study.municipality, basemap, _stations)), unsafe_allow_html=True)
         credit = "Imagery: Esri World Imagery" if basemap == "Satellite" else "Basemap © OpenStreetMap contributors"
         soil_credit = " Soil: SGU soil-type map (CC0)." if grid.soil is not None else ""
         if grid.farm is not None:

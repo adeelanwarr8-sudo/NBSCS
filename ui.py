@@ -166,6 +166,21 @@ table.src-table td { padding: 10px 14px; vertical-align: top; color: var(--ink);
 table.src-table tr:last-child td { border-bottom: none; }
 table.src-table th:nth-child(1) { width: 20%; } table.src-table th:nth-child(2) { width: 42%; }
 table.src-table th:nth-child(3) { width: 22%; } table.src-table th:nth-child(4) { width: 16%; }
+/* map legend under the map: larger swatches and text, grouped */
+.legend { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; padding: 14px 4px 2px;
+  border-top: 1px solid var(--soft); font-size: 14.5px !important; color: var(--ink); }
+.legend .lg-group { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 22px; }
+.legend .lg-head { font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600;
+  min-width: 150px; }
+.legend .lg-items { display: flex; flex-wrap: wrap; gap: 10px 22px; flex: 1; }
+.legend .lg-item { display: inline-flex; align-items: center; white-space: nowrap; }
+.legend span.sw { width: 20px; height: 20px; border-radius: 5px; margin-right: 9px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); }
+.legend span.sw-changed { background: #FFFFFF; box-shadow: inset 0 0 0 2.5px #16211C; }
+.legend .ln { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 20px; margin-right: 9px;
+  background: #2B3530; border-radius: 5px; }
+.legend .ln span { display: block; width: 24px; height: 3px; border-radius: 2px; }
+.legend .dt { display: inline-block; width: 14px; height: 14px; border-radius: 50%; margin: 0 12px 0 3px;
+  box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 3px rgba(0,0,0,.15); }
 </style>
 """
 
@@ -199,7 +214,18 @@ def kpi_cards(kpis: list[Kpi], emulated_error: str = "error not available") -> s
     return "".join(out)
 
 
-def legend_html(layer: str) -> str:
+def map_features(municipality: str, basemap: str, stations=None) -> list[tuple[str, str, str]]:
+    """Legend entries for the lines and points drawn on the real map: (label, kind, colour)."""
+    sat = basemap == "Satellite"
+    items = [(f"{municipality} municipality", "line", "#FFFFFF" if sat else "#3D4842"),
+             ("Study area", "line", "#FFD84D" if sat else "#1F6B52")]
+    if stations is not None and len(stations):
+        kinds = set(stations["type"])
+        items += [(lbl, "dot", col) for k, (lbl, col, _) in STATION_STYLES.items() if k in kinds]
+    return items
+
+
+def legend_html(layer: str, features: list[tuple[str, str, str]] | None = None) -> str:
     if layer == "Land cover":
         items = [(CLASSES[c][0], CLASSES[c][1]) for c in CLASS_ORDER]
     elif layer == "Heat mitigation (HMI)":
@@ -220,9 +246,20 @@ def legend_html(layer: str) -> str:
         items = [(name, col) for _, _, name, col in NEXP_BINS]
     else:
         items = [FARM_COLORS[i] for i in (1, 2, 3, 0)]
-    parts = [f'<span><span class="sw" style="background:{c}"></span>{html.escape(n)}</span>' for n, c in items]
-    parts.append('<span><span class="sw" style="box-shadow: inset 0 0 0 2px #16211C"></span>Changed cell</span>')
-    return f'<div class="legend">{"".join(parts)}</div>'
+    parts = [f'<span class="lg-item"><span class="sw" style="background:{c}"></span>{html.escape(n)}</span>'
+             if n else f'<span class="lg-item"><span class="sw" style="background:{c}"></span></span>' for n, c in items]
+    parts.append('<span class="lg-item"><span class="sw sw-changed"></span>Changed cell</span>')
+    out = f'<div class="lg-group"><div class="lg-head">{html.escape(layer)}</div><div class="lg-items">{"".join(parts)}</div></div>'
+    if features:
+        fp = []
+        for n, kind, c in features:
+            r, g, b = _hex_rgb(c)
+            pill = "#2B3530" if (0.299 * r + 0.587 * g + 0.114 * b) > 150 else "#E6EAE5"  # keep light lines visible
+            mark = (f'<span class="ln" style="background:{pill}"><span style="background:{c}"></span></span>' if kind == "line"
+                    else f'<span class="dt" style="background:{c}"></span>')
+            fp.append(f'<span class="lg-item">{mark}{html.escape(n)}</span>')
+        out += f'<div class="lg-group"><div class="lg-head">On the map</div><div class="lg-items">{"".join(fp)}</div></div>'
+    return f'<div class="legend">{out}</div>'
 
 
 def _discrete_scale(colors: list[str]) -> list:
@@ -474,6 +511,10 @@ def grid_overlay_png(grid, sc, layer: str, swipe_pct: int, outline: bool, roofs:
     return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode(), split
 
 
+STATION_STYLES = {"rail": ("Rail station", "#6A3D9A", 11), "metro": ("Metro station", "#1F5FA8", 10),
+                  "tram": ("Tram / light rail", "#17A2B8", 8), "bus": ("Bus terminal", "#E08E0B", 9)}
+
+
 def real_grid_map(grid, sc, layer: str, swipe_pct: int, outline: bool, roofs: int, basemap: str,
                   study, municipality_geom, opacity: float = 0.8, stations=None, draw: bool = False) -> go.Figure:
     """The grid as a picture on a real basemap, with the study area and municipality outlines."""
@@ -488,8 +529,7 @@ def real_grid_map(grid, sc, layer: str, swipe_pct: int, outline: bool, roofs: in
     fig = study_area_map(study, municipality_geom, basemap)
     if stations is not None and len(stations):
         st = stations.to_crs(4326)
-        styles = {"rail": ("Rail station", "#C0392B", 10), "metro": ("Metro station", "#1F5FA8", 9),
-                  "tram": ("Tram / light rail", "#2E8B57", 7), "bus": ("Bus terminal", "#E08E0B", 8)}
+        styles = STATION_STYLES
         for kind, (label, col, size) in styles.items():
             sub = st[st["type"] == kind]
             if sub.empty:
@@ -516,5 +556,5 @@ def real_grid_map(grid, sc, layer: str, swipe_pct: int, outline: bool, roofs: in
     zoom = float(np.log2(min(1000 * 360 / (512 * dlon), 600 * 360 / (512 * dlat)))) - 0.1
     fig.update_layout(map=dict(layers=layers, zoom=zoom,
                                center=dict(lon=(max(lons) + min(lons)) / 2, lat=(max(lats) + min(lats)) / 2)),
-                      height=640)
+                      height=640, showlegend=False)  # the legend sits under the map (legend_html)
     return fig
