@@ -122,27 +122,111 @@ def run_cooling(a) -> Path:
     return out
 
 
+def _with_nodata(src, dst, nodata=-9999.0):
+    """Copy a float raster with NaN replaced by an explicit nodata value. Earth Engine exports leave
+    pixels outside the data as NaN without declaring nodata, and InVEST's pit filling then fails."""
+    from osgeo import gdal
+    gdal.UseExceptions()
+    ds = gdal.Open(str(src))
+    a = ds.GetRasterBand(1).ReadAsArray().astype(np.float32)
+    old = ds.GetRasterBand(1).GetNoDataValue()
+    bad = ~np.isfinite(a) | ((a == old) if old is not None else False)
+    a[bad] = nodata
+    out = gdal.GetDriverByName("GTiff").Create(str(dst), ds.RasterXSize, ds.RasterYSize, 1, gdal.GDT_Float32,
+                                               ["COMPRESS=DEFLATE", "TILED=YES"])
+    out.SetGeoTransform(ds.GetGeoTransform())
+    out.SetProjection(ds.GetProjection())
+    out.GetRasterBand(1).WriteArray(a)
+    out.GetRasterBand(1).SetNoDataValue(nodata)
+    out = None
+    return dst
+
+
+def prepare_watersheds(src, bounds, dst):
+    """Watersheds (SMHI SVAR sub-catchments or HydroBASINS) in SWEREF 99 TM, cut to the DEM extent and
+    kept as MultiPolygons (InVEST refuses other geometry types), with an integer ws_id and a name."""
+    import geopandas as gpd
+    import shapely
+    g = gpd.read_file(src).to_crs(3006)
+    g["geometry"] = g.intersection(shapely.box(*bounds))
+
+    def poly(geom):
+        parts = [q for p in shapely.get_parts(geom) if p.geom_type in ("Polygon", "MultiPolygon")
+                 for q in shapely.get_parts(p)]
+        return shapely.MultiPolygon(parts) if parts else None
+    g["geometry"] = g.geometry.apply(poly)
+    g = g[g.geometry.notna() & (g.area > 1e4)].reset_index(drop=True)
+    g["ws_id"] = np.arange(1, len(g) + 1)
+    name = next((c for c in ("NAME", "HYBAS_ID") if c in g.columns), None)
+    g["ws_name"] = g[name].astype(str) if name else g["ws_id"].astype(str)
+    g[["ws_id", "ws_name", "geometry"]].to_file(dst)
+    return dst
+
+
 def run_ndr(a) -> Path:
     from osgeo import gdal
     from natcap.invest import ndr
     out = Path(a.out)
     inp = out / "inputs"
     inp.mkdir(parents=True, exist_ok=True)
-    aoi_path, bounds = _aoi(a.aoi, inp)
-    # NDR needs all rasters aligned; InVEST aligns them to the DEM. Land cover at 10 m is aggregated by
-    # majority to the DEM grid inside InVEST.
+    # Land cover is clipped to the DEM's extent (the study area plus the margin of the DEM export), so
+    # whole watersheds around the study area are modelled. InVEST aligns all rasters to the DEM grid.
+    d = gdal.Open(a.dem)
+    gt = d.GetGeoTransform()
+    bounds = [gt[0], gt[3] + gt[5] * d.RasterYSize, gt[0] + gt[1] * d.RasterXSize, gt[3]]
     lulc_p = _clip(a.nmd, bounds, inp / "lulc.tif", gdal.GDT_UInt16, 65535)
+    dem_p = _with_nodata(a.dem, inp / "dem.tif")
+    ws_p = prepare_watersheds(a.watersheds, bounds, inp / "watersheds.gpkg")
+    runoff_p = _with_nodata(a.runoff, inp / "runoff_proxy.tif")
     args = {
         "workspace_dir": str(out), "results_suffix": a.suffix or "", "n_workers": -1,
-        "dem_path": a.dem, "lulc_path": str(lulc_p), "runoff_proxy_path": a.runoff,
-        "watersheds_path": a.watersheds, "biophysical_table_path": str(NDR_TABLE),
+        "dem_path": str(dem_p), "lulc_path": str(lulc_p), "runoff_proxy_path": str(runoff_p),
+        "watersheds_path": str(ws_p), "biophysical_table_path": str(NDR_TABLE),
         "calc_p": True, "calc_n": True, "threshold_flow_accumulation": a.tfa,
         "k_param": 2.0, "subsurface_critical_length_n": 200.0, "subsurface_eff_n": 0.8,
         "flow_dir_algorithm": "MFD",
     }
     ndr.execute(args)
     print("NDR finished:", out)
+    summary = summarise_ndr(out, a.aoi)
+    (HERE / "ndr_baseline.json").write_text(json.dumps(summary, indent=2))
+    print(json.dumps(summary["study_area"], indent=2))
     return out
+
+
+def summarise_ndr(out: Path, aoi_path) -> dict:
+    """Study-area and per-watershed totals. InVEST writes export rasters in kg/ha/yr, so pixel values are
+    multiplied by the pixel area in ha before summing."""
+    from osgeo import gdal, ogr
+    import geopandas as gpd
+    gdal.UseExceptions()
+    tmp = out / "aoi_3006.gpkg"
+    gpd.read_file(aoi_path).to_crs(3006).dissolve().to_file(tmp)
+    res = {"units": "kg per year; per-ha values are kg per ha per year", "study_area": {}}
+    for key, f in (("n_total_export", "n_total_export.tif"), ("p_surface_export", "p_surface_export.tif")):
+        d = gdal.Open(str(out / f))
+        b = d.GetRasterBand(1)
+        a = b.ReadAsArray().astype(float)
+        ok = np.isfinite(a) & (a != b.GetNoDataValue())
+        mem = gdal.GetDriverByName("MEM").Create("", d.RasterXSize, d.RasterYSize, 1, gdal.GDT_Byte)
+        mem.SetGeoTransform(d.GetGeoTransform())
+        mem.SetProjection(d.GetProjection())
+        vec = ogr.Open(str(tmp))  # keep a reference, or the layer is freed before rasterising
+        gdal.RasterizeLayer(mem, [1], vec.GetLayer(), burn_values=[1])
+        m = ok & (mem.ReadAsArray() == 1)
+        px_ha = abs(d.GetGeoTransform()[1] * d.GetGeoTransform()[5]) / 1e4
+        total = float((a[m] * px_ha).sum())
+        ha = float(m.sum() * px_ha)
+        res["study_area"][key] = {"kg_per_year": round(total), "kg_per_ha": round(total / ha, 3), "ha": round(ha)}
+    w = gpd.read_file(out / "watershed_results_ndr.gpkg")
+    w["km2"] = w.area / 1e6
+    if "ws_name" not in w.columns:
+        names = gpd.read_file(out / "inputs" / "watersheds.gpkg")[["ws_id", "ws_name"]]
+        w = w.merge(names, on="ws_id", how="left")
+    res["watersheds"] = [{"ws_id": int(r.ws_id), "name": r.ws_name, "km2": round(r.km2, 1),
+                          "n_total_export": round(float(r.n_total_export)),
+                          "p_surface_export": round(float(r.p_surface_export), 1)} for r in w.itertuples()]
+    return res
 
 
 def main() -> None:

@@ -139,7 +139,7 @@ Runs Urban Cooling for 10 weight sets × 2 cooling distances, averages the air t
 | 0.2, 0.2, 0.6 | 450 m | 0.68 | 0.62 |
 | **0.1, 0.1, 0.8 (chosen)** | **450 m** | **0.73** | **0.62** |
 
-The chosen weights are written to `cooling_settings.json`. Caveat: Landsat measures the surface near 10:00, when evaporation dominates; the model predicts air temperature in the afternoon. A check against SMHI air-temperature stations remains to be done.
+The chosen weights are written to `cooling_settings.json`. Check on Stockholm, which was not used for calibration (17,085 cells): ρ 0.62 with the chosen weights against 0.53 with the InVEST defaults, so the calibration carries over, with a smaller gain. Caveat: Landsat measures the surface near 10:00, when evaporation dominates; the model predicts air temperature in the afternoon. A check against SMHI air-temperature stations remains to be done.
 
 ### Land surface temperature model
 
@@ -164,7 +164,22 @@ python invest_runs.py ndr --nmd K_NMD2023bas_v2_1.tif --aoi aoi_kristianstad_cor
     --out runs/kristianstad_ndr
 ```
 
-Loads and retention are in `biophysical_ndr.csv`, all as measured leaching ("measured-runoff"): arable 30 kg N and 0.48 kg P per ha (SLU normal leaching), forest, mire and open land from the HaV/SMED typical concentrations × about 280 mm runoff, urban stormwater illustrative. The run has been tested end to end on a synthetic DEM; the real run waits for the exports.
+Loads and retention are in `biophysical_ndr.csv`, all as measured leaching ("measured-runoff"): arable 30 kg N and 0.48 kg P per ha (SLU normal leaching), forest, mire and open land from the HaV/SMED typical concentrations × about 280 mm runoff, urban stormwater illustrative.
+
+`invest_runs.py ndr` clips the land cover to the DEM's extent, replaces the NaN pixels that Earth Engine leaves in its exports with an explicit nodata value (otherwise InVEST's pit filling floods the whole area and every export comes out empty), runs NDR (MFD flow, flow-accumulation threshold 1,000 cells) and writes the study-area totals to `ndr_baseline.json`. HydroBASINS polygons must be cut to the DEM extent and kept as (Multi)Polygons.
+
+Watersheds: SMHI SVAR 2022 sub-catchments (delavrinningsområden, from SMHI's WFS) are preferred; HydroBASINS level 12 also works. `invest_runs.py` reprojects them, cuts them to the DEM extent, keeps polygons only and numbers them.
+
+Baseline result, Kristianstad core (16,507 ha, 30 m DEM, 45 SVAR sub-catchments, about 3 minutes the first time):
+
+| | Export to streams | Per ha |
+|---|---|---|
+| Nitrogen (surface + subsurface) | 88 t per year | 5.3 kg |
+| Phosphorus (surface) | 0.72 t per year | 0.04 kg |
+
+Per sub-catchment results, with SMHI names, are in `ndr_baseline.json`; two of them end at monitoring stations (Vinnöån before Araslövssjön, 8.2 kg N per ha; Nymölla, 7.2 kg N per ha), which allows the comparison with measured loads.
+
+Nitrogen sits in the range expected for southern Swedish river basins once retention is taken out. Phosphorus looks low, probably because only surface transport is modelled and arable P retention is set high; to check against monitoring data before the surrogate is trained.
 
 ## Benchmark the carbon module against InVEST
 

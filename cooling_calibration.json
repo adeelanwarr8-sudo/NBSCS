@@ -254,5 +254,17 @@
     "spearman_t_air_vs_lst_built_cells": 0.615,
     "spearman_hm_vs_lst": -0.761,
     "cells": 18033
+  },
+  "validation_stockholm": {
+    "note": "Same settings run for Stockholm municipality, not used in calibration",
+    "cells": 17085,
+    "chosen_weights": {
+      "spearman_t_air_vs_lst": 0.618,
+      "spearman_t_air_vs_lst_built_cells": 0.535
+    },
+    "invest_default_weights": {
+      "spearman_t_air_vs_lst": 0.528,
+      "spearman_t_air_vs_lst_built_cells": 0.526
+    }
   }
 }
