@@ -132,6 +132,28 @@ section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] { padding-
   .kpi-grid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
   .st-key-map_toolbar, .st-key-map_card, .st-key-engine_card { padding: 12px; }
 }
+/* ---------- title banner and intro ---------- */
+.st-key-hero { background: linear-gradient(120deg, #123F31 0%, #1F6B52 55%, #2E8A6A 100%); border-radius: 16px;
+  padding: 26px 30px 24px; box-shadow: 0 8px 28px rgba(18,63,49,.22); position: relative; overflow: hidden; }
+.st-key-hero::after { content: ""; position: absolute; right: -60px; top: -80px; width: 320px; height: 320px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,255,255,.14) 0%, rgba(255,255,255,0) 70%); pointer-events: none; }
+.st-key-hero .app-title { color: #FFFFFF; font-size: 34px; }
+.st-key-hero .chip-warn { background: rgba(255,255,255,.16); color: #FFE7D3; border: 1px solid rgba(255,255,255,.25); }
+.hero-kicker { font-size: 11.5px; letter-spacing: .09em; text-transform: uppercase; color: #BFE3D3; font-weight: 600; margin-bottom: 4px; }
+.hero-sub { color: #DCEFE6; font-size: 14.5px; margin-top: 6px; }
+.st-key-hero [data-testid="stPopover"] button { background: rgba(255,255,255,.12); color: #FFFFFF; border-color: rgba(255,255,255,.35); }
+.st-key-hero [data-testid="stPopover"] button:hover { background: rgba(255,255,255,.22); }
+.intro-lead { font-size: 15.5px !important; color: var(--ink); line-height: 1.55; margin: 2px 0 14px !important; max-width: 980px; }
+.intro-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
+.intro-card { background: #F7F9F6; border: 1px solid var(--soft); border-radius: 12px; padding: 14px 18px 8px; }
+.intro-card ol, .intro-card ul { margin: 6px 0 6px 0 !important; padding-left: 20px !important; }
+.intro-card li { font-size: 13.5px !important; line-height: 1.5; color: var(--ink2); margin-bottom: 6px !important; }
+.intro-card b { color: var(--ink); font-weight: 600; }
+ul.measure-list { list-style: none; padding-left: 0 !important; }
+.measure-list .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 8px; vertical-align: 1px; }
+[data-testid="stExpander"] { background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); margin-top: 14px; }
+[data-testid="stExpander"] details { border: none; }
+[data-testid="stExpander"] summary p { font-weight: 600; }
 </style>
 """
 

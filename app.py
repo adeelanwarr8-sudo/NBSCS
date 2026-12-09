@@ -294,10 +294,45 @@ def full_engine_panel(grid, study, lv, custom: bool):
 
 
 # ---------------- header ----------------
-head_l, head_r = st.columns([5, 1])
-with head_l:
-    st.markdown('<div class="app-bar"><span class="app-title">NBS-CarbonSim</span>'
-                '<span class="chip-warn">Prototype · not yet validated with planners</span></div>', unsafe_allow_html=True)
+INTRO_HTML = """
+<div class="intro">
+  <p class="intro-lead">A web map for planners: compare ways of housing a growing population and adding nature-based
+  solutions, and see what each choice does to the climate and the landscape.</p>
+  <div class="intro-grid">
+    <div class="intro-card">
+      <div class="sec-label">How it works</div>
+      <ol>
+        <li><b>Pick a study area:</b> Stockholm, central Kristianstad, or your own area within either municipality.</li>
+        <li><b>Set the levers</b> in the sidebar: new residents and the infill / town-edge split, tree canopy,
+        green roofs, and farmland restored to wetland.</li>
+        <li><b>See the results at once</b> on a 100 m map and eight result cards, each with a range.</li>
+        <li><b>Save and compare</b> scenarios, or let the optimiser find the best trade-offs.</li>
+      </ol>
+    </div>
+    <div class="intro-card">
+      <div class="sec-label">What it measures</div>
+      <ul class="measure-list">
+        <li><span class="dot" style="background:#1F6B52"></span><b>Carbon</b> stored in trees and soil, and the yearly
+        flux, incl. drained peat and wetland methane</li>
+        <li><span class="dot" style="background:#5B6CB0"></span><b>Transport</b> emissions avoided by living centrally</li>
+        <li><span class="dot" style="background:#B5541C"></span><b>Heat</b> on a hot day, and who lives in the hottest
+        places</li>
+        <li><span class="dot" style="background:#3F86B8"></span><b>Water:</b> nitrogen and phosphorus reaching streams</li>
+        <li><span class="dot" style="background:#C9A227"></span><b>Farmland</b> lost, weighted by quality, and greenfield
+        land taken</li>
+      </ul>
+    </div>
+  </div>
+</div>
+"""
+
+with st.container(key="hero"):
+    head_l, head_r = st.columns([5, 1], vertical_alignment="center")
+    head_l.markdown('<div class="hero-kicker">Spatial decision support · Nature-based solutions</div>'
+                    '<div class="app-bar"><span class="app-title">NBS-CarbonSim</span>'
+                    '</div>'
+                    '<div class="hero-sub">Housing growth, nature-based solutions and their climate and landscape '
+                    'effects · Stockholm and Kristianstad</div>', unsafe_allow_html=True)
 with head_r:
     with st.popover("Export", width="stretch"):
         settings = exports.settings_dict(study.municipality, study.area_km2, area_choice == "Custom area", lv, acc)
@@ -328,6 +363,9 @@ with head_r:
         else:
             st.download_button("Two-page summary (PDF)", st.session_state["pdf"], "nbs_carbonsim_summary.pdf",
                                "application/pdf", width="stretch")
+
+with st.expander("About this tool", expanded=True):
+    st.markdown(INTRO_HTML, unsafe_allow_html=True)
 
 tab_map, tab_cmp, tab_opt, tab_method = st.tabs(["Map and impacts", "Compare", "Optimise", "Method"])
 
