@@ -8,6 +8,7 @@ results use cited values; air-temperature and nutrient results are still illustr
 """
 
 import json
+import time
 from dataclasses import asdict
 from datetime import date
 
@@ -243,7 +244,8 @@ def full_engine_panel(grid, study, lv, custom: bool):
         if job is None:
             if st.button("Run full engine (about 5 min)", width="stretch"):
                 try:
-                    jobs[key] = {"job_id": engine_client.dispatch(cfg, settings), "result": None}
+                    jobs[key] = {"job_id": engine_client.dispatch(cfg, settings), "result": None,
+                                 "started": time.time()}
                     st.rerun()
                 except Exception as exc:  # network or permission error
                     st.error(f"Could not start the run: {exc}")
@@ -257,6 +259,20 @@ def full_engine_panel(grid, study, lv, custom: bool):
                 if st.button("Try again", width="stretch"):
                     jobs.pop(key)
                     st.rerun()
+                return
+            elif s["state"] == "not_found":
+                # GitHub lists a dispatched run only after a short delay, so a missing run is normal at first.
+                waited = time.time() - job.get("started", 0)
+                if waited < 180:
+                    st.info(f"Run {job['job_id']}: starting on GitHub. It can take up to a minute to appear; "
+                            "press Check again shortly.")
+                    st.button("Check again", width="stretch")
+                else:
+                    st.error(f"Run {job['job_id']} did not appear on GitHub. Check the Actions page of the repository, "
+                             "or start the run again.")
+                    if st.button("Start again", width="stretch"):
+                        jobs.pop(key)
+                        st.rerun()
                 return
             else:
                 st.info(f"Run {job['job_id']}: {s['state'].replace('_', ' ')}. "
