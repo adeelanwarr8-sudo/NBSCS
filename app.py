@@ -237,12 +237,11 @@ def full_engine_panel(grid, study, lv, custom: bool):
     job = jobs.get(key)
     with st.container():
         if cfg is None:
-            st.caption("Runs InVEST Urban Cooling and NDR on this scenario in about 5 minutes. Not connected: add a "
-                       "GitHub token to the app's secrets (see engine_client.py).")
-            st.button("Run full engine", disabled=True, width="stretch")
+            st.caption("Not connected: add a GitHub token to the app's secrets (see engine_client.py).")
+            st.button("Verify results", disabled=True, width="stretch")
             return
         if job is None:
-            if st.button("Run full engine (about 5 min)", type="primary", width="stretch"):
+            if st.button("Verify results (about 5 min)", type="primary", width="stretch"):
                 try:
                     jobs[key] = {"job_id": engine_client.dispatch(cfg, settings), "result": None,
                                  "started": time.time()}
@@ -255,7 +254,7 @@ def full_engine_panel(grid, study, lv, custom: bool):
             if s["state"] == "completed" and s["conclusion"] == "success":
                 job["result"] = engine_client.result(cfg, s["run_id"])
             elif s["state"] == "completed":
-                st.error(f"The run failed ({s['conclusion']}). [Open the run]({s['url']})")
+                st.error(f"The check failed ({s['conclusion']}). [Open the run]({s['url']})")
                 if st.button("Try again", width="stretch"):
                     jobs.pop(key)
                     st.rerun()
@@ -264,19 +263,17 @@ def full_engine_panel(grid, study, lv, custom: bool):
                 # GitHub lists a dispatched run only after a short delay, so a missing run is normal at first.
                 waited = time.time() - job.get("started", 0)
                 if waited < 180:
-                    st.info(f"Run {job['job_id']}: starting on GitHub. It can take up to a minute to appear; "
-                            "press Check again shortly.")
+                    st.info("Starting the check. It can take up to a minute to begin; press Check again shortly.")
                     st.button("Check again", width="stretch")
                 else:
-                    st.error(f"Run {job['job_id']} did not appear on GitHub. Check the Actions page of the repository, "
-                             "or start the run again.")
+                    st.error("The check did not start. Try again, or look at the Actions page of the GitHub repository.")
                     if st.button("Start again", width="stretch"):
                         jobs.pop(key)
                         st.rerun()
                 return
             else:
-                st.info(f"Run {job['job_id']}: {s['state'].replace('_', ' ')}. "
-                        + (f"[Follow it on GitHub]({s['url']})" if s["url"] else ""))
+                st.info(f"Check {s['state'].replace('_', ' ')}; it takes about 5 minutes. "
+                        + (f"[Follow progress]({s['url']})" if s["url"] else ""))
                 st.button("Check again", width="stretch")
                 return
         r = job["result"]
@@ -285,12 +282,14 @@ def full_engine_panel(grid, study, lv, custom: bool):
                 ("P export, kg per year", r["p_exp_kg"], r["surrogate"]["p_exp_kg"], 1)]
         if "hot_residents" in r:
             rows.insert(1, ("Residents in hottest 10% of cells", r["hot_residents"], None, 0))
-        st.dataframe(pd.DataFrame([
-            [name, fmt(a, d), fmt(b, d) if b is not None else "see card",
-             f"{100 * (b - a) / abs(a):+.0f}%" if b is not None and abs(a) > 1e-12 else ""]
-            for name, a, b, d in rows], columns=["Result", "InVEST", "Surrogate", "Surrogate vs InVEST"]),
-            hide_index=True, width="stretch")
-        st.caption(f"InVEST on {r['cells_covered']:,} of {r['cells_in_area']:,} cells; ran in {r['minutes']} min.")
+        diffs = [abs(b - a) / abs(a) for _, a, b, _ in rows if b is not None and abs(a) > 1e-12]
+        worst = 100 * max(diffs) if diffs else 0.0
+        if worst <= 15:
+            st.success(f"**Verified.** The detailed model confirms the heat and water results for this scenario: "
+                       f"all within {max(worst, 1):.0f}%.")
+        else:
+            st.warning(f"**Check the heat and water results.** For this scenario the detailed model differs from "
+                       f"the cards by up to {worst:.0f}%; treat those cards as indicative.")
 
 
 # ---------------- header ----------------
@@ -493,25 +492,25 @@ with tab_map:
                             config={"displayModeBar": False})
             st.markdown(legend_html(layer), unsafe_allow_html=True)
 
-    # Impacts under the map, then the full engine under the cards.
+    # Impacts under the map, then the verification check under the cards.
     st.markdown('<div class="section-head"><div><div class="sec-label">Results</div>'
                 '<div class="card-title">Impacts vs. baseline</div></div>'
                 '<div class="card-sub">Central value, with low to high range</div></div>', unsafe_allow_html=True)
     oor = out_of_range(lv, grid)
     if oor:
         st.warning("**Outside the surrogate's training range:** " + ", ".join(oor) +
-                   ". Emulated results may be unreliable; check them with the full engine below.")
+                   ". Emulated results may be unreliable; verify them below.")
     if sc.unmet_residents > 0:
         st.error(f"**{sc.unmet_residents:,} residents not housed.** Raise infill or relax the edge "
                  f"restriction to meet the {lv.demand:,} target.")
     st.markdown(kpi_cards(kpis), unsafe_allow_html=True)
-    st.markdown('<p class="small-note">Exact: computed live from parameter tables. Emulated: surrogate trained on '
-                'InVEST runs, shown with its test error. Land conversions are counted once, in carbon.</p>',
+    st.markdown('<p class="small-note">Exact: computed live from parameter tables. Emulated: fast estimate trained on '
+                'runs of a detailed model, shown with its test error. Land conversions are counted once, in carbon.</p>',
                 unsafe_allow_html=True)
     if grid.real:
         st.markdown('<div class="section-head"><div><div class="sec-label">Check</div>'
-                    '<div class="card-title">Full engine (InVEST)</div></div>'
-                    '<div class="card-sub">Runs InVEST itself on this scenario to check the emulated results</div></div>',
+                    '<div class="card-title">Verify these results</div></div>'
+                    '<div class="card-sub">Reruns the heat and water results with the detailed model for this scenario</div></div>',
                     unsafe_allow_html=True)
         with st.container(key="engine_card"):
             full_engine_panel(grid, study, lv, area_choice == "Custom area")
