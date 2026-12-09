@@ -153,7 +153,7 @@ init_state()
 # ---------------- sidebar: controls ----------------
 with st.sidebar:
     st.markdown("### Study area")
-    area_choice = st.radio("Study area", ["Stockholm", "Kristianstad", "Custom area"], index=1, horizontal=True,
+    area_choice = st.radio("Study area", ["Stockholm", "Kristianstad", "Custom area"], index=0, horizontal=True,
                            format_func=lambda s: "Stockholm municipality" if s == "Stockholm" else s,
                            label_visibility="collapsed")
     if area_choice == "Custom area":
@@ -387,7 +387,7 @@ def soil_survey_text(g) -> str:
 with tab_map:
     if grid.real:
         with st.container(key="map_toolbar"):
-            c1, c2, c3, c4, c5 = st.columns([1.35, 1.05, 1.15, 1.7, 0.9], gap="medium", vertical_alignment="center")
+            c1, c2, c3, c4, c5 = st.columns([1.3, 1.25, 1.15, 1.6, 0.9], gap="medium", vertical_alignment="center")
             farm_layer = "Farmland (field blocks)" if grid.farm is not None else "Farmland quality"
             layers = ["Land cover", "Residents", "Soil type", "Heat mitigation (HMI)", "Nutrient retention", farm_layer]
             if grid.farm is not None and grid.quality is not None:
@@ -414,7 +414,7 @@ with tab_map:
             draw = t2.toggle("Draw a green corridor", key="draw_mode",
                              help="Use the lasso or box tool at the top right of the map to select cells; "
                                   "they become tree canopy (water and wetland cells are skipped).")
-            st.caption(f"{int(grid.mask.sum()):,} cells of 100 m from {grid.source} · "
+            st.caption(f"{int(grid.mask.sum()):,} cells of 100 m · "
                        f"{int(sc.changed.sum())} cells changed in this scenario")
             fig_map = real_grid_map(grid, sc, layer, swipe, outline, lv.roofs, basemap, study,
                                     aoi.municipality(study.municipality), opacity,
@@ -708,7 +708,7 @@ with tab_method:
                 f'<div class="card-title">Data sources · {study.municipality}</div></div>'
                 '<div class="card-sub">Every layer the model uses, with its resolution and licence</div></div>',
                 unsafe_allow_html=True)
-    st.dataframe(pd.DataFrame([
+    _src = pd.DataFrame([
         ["Land cover, tree canopy and height", "NMD2023 v2.1 base layer and object height/cover layer, Naturvårdsverket", "10 m, aggregated to 100 m", "CC0 (open)"],
         ["Soil type (peat vs. mineral)", "SGU Jordarter 1:25 000–1:100 000 (main and thin surface layers)",
          soil_survey_text(grid) if grid.soil is not None
@@ -723,13 +723,13 @@ with tab_method:
          "brightness temperature with NDVI-based emissivity, calibrated to the USGS Collection 2 product, which has gaps in Stockholm",
          "30 m, averaged to 100 m" if grid.lst is not None else f"Not yet loaded for {study.municipality}",
          "Public domain (USGS)"],
-        ["Hot-day air temperature (InVEST Urban Cooling)", "NMD land cover with Kc and albedo from FAO-56 and Oke (1987); "
+        ["Hot-day air temperature (heat model)", "NMD land cover with Kc and albedo from FAO-56 and Oke (1987); "
          "shade per class from NMD objects 5–45 m; weights calibrated on Landsat; reference temperature 27 °C and "
          "urban heat island 3 °C are judgement until checked against SMHI stations", "10 m, averaged to 100 m", "—"],
         ["Public-transport stations (rail, metro, tram, bus terminal)", "OpenStreetMap via Overpass, December 2026; ferries left out",
          "Points; distance to nearest station per 100 m cell" if grid.stations else f"Not yet loaded for {study.municipality}",
          "ODbL (© OpenStreetMap contributors)"],
-        ["Elevation, rainfall and catchments (InVEST NDR)", "Copernicus GLO-30 DEM; ERA5-Land mean annual precipitation "
+        ["Elevation, rainfall and catchments (water model)", "Copernicus GLO-30 DEM; ERA5-Land mean annual precipitation "
          "2015–2024; SMHI SVAR 2022 sub-catchments", "30 m; 9 km resampled to 30 m; polygons",
          "Copernicus DEM licence; Copernicus licence; SMHI open data"],
         ["Population (total, by sex, by five-year age group)", "SCB statistik på rutor, 31 December 2025",
@@ -737,4 +737,5 @@ with tab_method:
          if grid.pop is not None else f"Not yet loaded for {study.municipality}", "Open data (SCB)"],
         ["Car travel", "Kolada (from Trafikanalys): km per car and cars per 1,000 residents, 2024; Ewing & Cervero (2010)",
          "Municipality", "Open data"],
-    ], columns=["Layer", "Source", "Resolution", "Licence"]), hide_index=True, width="stretch")
+    ], columns=["Layer", "Source", "Resolution", "Licence"])
+    st.markdown(_src.to_html(index=False, classes="src-table", border=0, escape=True), unsafe_allow_html=True)

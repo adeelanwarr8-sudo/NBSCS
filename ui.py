@@ -154,6 +154,18 @@ ul.measure-list { list-style: none; padding-left: 0 !important; }
 [data-testid="stExpander"] { background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); margin-top: 14px; }
 [data-testid="stExpander"] details { border: none; }
 [data-testid="stExpander"] summary p { font-weight: 600; }
+/* basemap radio on one line; data tables wrap instead of scrolling sideways */
+.st-key-map_toolbar [role="radiogroup"] { flex-wrap: nowrap !important; gap: 14px; }
+.st-key-map_toolbar [role="radiogroup"] label { white-space: nowrap; margin-right: 0; }
+table.src-table { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--card); border: 1px solid var(--line);
+  border-radius: 12px; overflow: hidden; box-shadow: var(--shadow); font-size: 13.5px; table-layout: fixed; }
+table.src-table th { background: #F2F5F1; color: var(--ink2); font-weight: 600; text-align: left; padding: 10px 14px;
+  border-bottom: 1px solid var(--line); }
+table.src-table td { padding: 10px 14px; vertical-align: top; color: var(--ink); border-bottom: 1px solid var(--soft);
+  white-space: normal; word-wrap: break-word; line-height: 1.45; }
+table.src-table tr:last-child td { border-bottom: none; }
+table.src-table th:nth-child(1) { width: 20%; } table.src-table th:nth-child(2) { width: 42%; }
+table.src-table th:nth-child(3) { width: 22%; } table.src-table th:nth-child(4) { width: 16%; }
 </style>
 """
 

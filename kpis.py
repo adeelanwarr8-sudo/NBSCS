@@ -47,6 +47,15 @@ class Kpi:
     extra: float | None = None  # a second value carried with the card (P export on the N card)
 
 
+def _err_fmt(v: float) -> str:
+    """Round a test error to one significant figure for display, e.g. 0.00083 -> 0.001, 15.2 -> 15."""
+    if v >= 10:
+        return f"{v:,.0f}"
+    if v >= 1:
+        return f"{v:.1f}".rstrip("0").rstrip(".")
+    return f"{float(f'{v:.0e}'):g}" if v >= 0.001 else "0.001"
+
+
 def _band(v: float, lo: float, hi: float) -> tuple[float, float]:
     a, b = v * lo, v * hi
     return (min(a, b), max(a, b))
@@ -97,13 +106,14 @@ def compute_kpis(grid: Grid, sc: Scenario, lv: Levers, acc: Accounting, ranges: 
         tm = sm["targets"]
         e_t, e_n, e_p = (2 * tm[t]["result_rmse"] for t in ("t_air", "n_exp", "p_exp"))
         cool_rng, n_rng = (cool - e_t, cool + e_t), (n_exp - e_n, n_exp + e_n)
-        err = {t: f"R² {tm[t]['result_r2']:.2f}, ±{tm[t]['result_mae']:.2g}" for t in tm}
+        _unit = {"t_air": " °C", "n_exp": " kg", "p_exp": " kg"}
+        err = {t: f"R² {tm[t]['result_r2']:.2f}, ±{_err_fmt(tm[t]['result_mae'])}{_unit.get(t, '')}" for t in tm}
         cool_note = ("Hot-day afternoon air temperature where people live (residents after the scenario), "
-                     f"InVEST Urban Cooling calibrated on Landsat; baseline {surrogate.resident_mean(sb.static['t_air'], w_after, sb.covered):.2f} °C")
+                     f"calibrated on Landsat surface temperature; baseline {surrogate.resident_mean(sb.static['t_air'], w_after, sb.covered):.2f} °C")
         hot, hot_note, hot_rng = 0.0, "", (0.0, 0.0)
         if grid.pop is not None:
             hot, hot_note = heat_exposure(grid, sc, lv, sb.static["t_air"], maps["t_air"],
-                                          "Air temperature from the InVEST Urban Cooling surrogate")
+                                          "Hot-day air temperature per cell")
             # Range: the count with every changed cell's temperature shifted by the surrogate's cell error,
             # since many homes sit close to the hottest-10% threshold.
             e_cell = tm["t_air"].get("cell_rmse", 0.0) if ranges else 0.0
@@ -111,7 +121,7 @@ def compute_kpis(grid: Grid, sc: Scenario, lv: Levers, acc: Accounting, ranges: 
             hot_rng = (hot, hot) if not ranges else tuple(heat_exposure(grid, sc, lv, sb.static["t_air"], np.where(moved, maps["t_air"] + s * e_cell,
                                                                                      maps["t_air"]))[0]
                             for s in (-1, 1))
-        n_note = (f"P: {fmt(p_exp, 1)} kg per year (±{e_p:.2g}). InVEST NDR with Swedish leaching values; "
+        n_note = (f"P: {fmt(p_exp, 1)} kg per year (±{_err_fmt(e_p)}). Swedish leaching values; "
                   "not yet checked against measured loads")
         method = "Emulated"
     else:
@@ -146,10 +156,10 @@ def compute_kpis(grid: Grid, sc: Scenario, lv: Levers, acc: Accounting, ranges: 
         Kpi("avoided", "Avoided transport emissions", avoided, min(tr_rng), max(tr_rng), "tCO₂e per year (proxy)",
             "Transport", "Exact", False, 0, tr_note),
         Kpi("cool", "Hot-day air temperature", cool, min(cool_rng), max(cool_rng), "°C where residents live",
-            "Urban Cooling", method, True, 3, cool_note, err.get("t_air", "")),
+            "Heat", method, True, 3, cool_note, err.get("t_air", "")),
         Kpi("hot", "Residents in hottest 10% of cells", hot, min(hot_rng + (hot,)), max(hot_rng + (hot,)), "persons",
-            "Urban Cooling", method, True, 0, hot_note, err.get("t_air", "")),
-        Kpi("nexp", "N export to receiving waters", n_exp, min(n_rng), max(n_rng), "kg N per year", "NDR", method,
+            "Heat", method, True, 0, hot_note, err.get("t_air", "")),
+        Kpi("nexp", "N export to receiving waters", n_exp, min(n_rng), max(n_rng), "kg N per year", "Water", method,
             True, 0, n_note, err.get("n_exp", ""), extra=p_exp),
         Kpi("qloss", "Arable land lost, quality-weighted", q_loss, fr.weighted_low, fr.weighted_high,
             f"weighted ha ({fr.arable_ha + fr.pasture_ha:.0f} ha farmland built on)", "Farmland", "Exact", True, 1,
