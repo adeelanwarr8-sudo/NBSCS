@@ -22,8 +22,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: mamba-org/setup-micromamba@v2
+      - uses: actions/checkout@v5
+      - uses: mamba-org/setup-micromamba@v3
         with:
           environment-name: invest
           create-args: >-
@@ -42,7 +42,7 @@ jobs:
         run: |
           export PROJ_DATA=$CONDA_PREFIX/share/proj
           python run_scenario_job.py --settings "$SETTINGS" --inputs engine_inputs --out result.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: result-${{ inputs.job_id }}
           path: result.json
