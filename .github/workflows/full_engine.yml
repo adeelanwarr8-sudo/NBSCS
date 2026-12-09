@@ -1,0 +1,49 @@
+# Full-engine run of one scenario (plan step 10). Started by the app ("Run full engine") through the
+# GitHub API, or by hand from the Actions tab. Needs a release tagged "engine-inputs" holding
+# engine_inputs.zip (made with: python run_scenario_job.py --pack <training folder> --inputs engine_inputs).
+name: full-engine
+run-name: full-engine ${{ inputs.job_id }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      job_id:
+        description: "Job id chosen by the app"
+        required: true
+      settings:
+        description: "Scenario settings as JSON"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mamba-org/setup-micromamba@v2
+        with:
+          environment-name: invest
+          create-args: >-
+            python=3.12 natcap.invest=3.21 geopandas pyarrow scikit-learn joblib scipy pyproj
+          cache-environment: true
+      - name: Download engine inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download engine-inputs --pattern engine_inputs.zip
+          unzip -q engine_inputs.zip
+      - name: Run InVEST on the scenario
+        shell: micromamba-shell {0}
+        env:
+          SETTINGS: ${{ inputs.settings }}
+        run: |
+          export PROJ_DATA=$CONDA_PREFIX/share/proj
+          python run_scenario_job.py --settings "$SETTINGS" --inputs engine_inputs --out result.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: result-${{ inputs.job_id }}
+          path: result.json
+          retention-days: 7
