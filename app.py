@@ -9,7 +9,7 @@ results use cited values; air-temperature and nutrient results are still illustr
 
 import json
 import time
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import date
 
 import numpy as np
@@ -616,7 +616,16 @@ st.session_state.setdefault("opt_ver", 0)
 
 def run_optimiser():
     weights = {k: st.session_state[key] for k, (key, _, _) in WEIGHT_KEYS.items()}
-    df = search(grid, current_levers(), acc, int(st.session_state["opt_budget"]), weights)
+    base = current_levers()
+    df = search(grid, base, acc, int(st.session_state["opt_budget"]), weights)
+    # Reference: the housing as set in the sidebar, with no nature-based solutions. The chart shows each
+    # placement's gain over it, so "better" always points up and to the right.
+    from optimiser import evaluate as _opt_eval, load_costs, roof_ha_per_pct
+    ref = _opt_eval(grid, replace(base, canopy=0, roofs=0, wetland_ha=0), acc, load_costs(), roof_ha_per_pct(grid))
+    if len(df):
+        df["carbon_gain"] = df["carbon"] - ref["carbon"]
+        df["heat_gain"] = df["heat"] - ref["heat"]
+    st.session_state["opt_ref"] = ref
     st.session_state["opt_df"] = df
     front = df[df["pareto"]].reset_index(drop=True)
     st.session_state["opt_sel"] = int(front["score"].idxmax()) if len(front) else 0
@@ -629,7 +638,7 @@ if st.session_state.get("opt_key") != _opt_key:  # results belong to one study a
     st.session_state["opt_key"] = _opt_key
 
 with tab_opt:
-    o_left, o_mid, o_right = st.columns([0.95, 1.95, 1.5], gap="medium")
+    o_left, o_mid, o_right = st.columns([0.85, 2.35, 1.3], gap="medium")
 
     with o_left, st.container(key="opt_left"):
         st.markdown('<div class="sec-label">Budget</div>', unsafe_allow_html=True)
@@ -645,6 +654,8 @@ with tab_opt:
                    "estimates for heat and nutrients.")
 
     df = st.session_state["opt_df"]
+    if df is not None and len(df) and "carbon_gain" not in df:  # results from an earlier version of the app
+        df = st.session_state["opt_df"] = None
     front = df[df["pareto"]].reset_index(drop=True) if df is not None else None
     chart_key = f"pareto_{st.session_state['opt_ver']}"
 
@@ -669,44 +680,69 @@ with tab_opt:
         sel = front.iloc[sel_i]
 
         with o_mid, st.container(key="opt_mid"):
-            st.markdown('<div class="card-title">Trade-off: carbon vs. heat relief</div>'
-                        '<p class="card-sub">Each dot is one NBS placement within budget. Dots on the line are '
-                        'Pareto-optimal: no other option beats them on both. Click a green dot to inspect it.</p>',
-                        unsafe_allow_html=True)
+            st.markdown('<div class="sec-label">Trade-off</div><div class="card-title">Carbon vs. heat relief</div>'
+                        '<p class="card-sub">Each dot is one way to place trees, green roofs and wetlands within the '
+                        'land budget. Up and to the right is better; the shaded corner beats growth alone on both. '
+                        'The green line links the best trade-offs; '
+                        'click a green dot to inspect it.</p>', unsafe_allow_html=True)
             dom_all = df[~df["pareto"]]
             dom = dom_all.sample(n=min(40, len(dom_all)), random_state=1)
             keep = dict(marker=dict(opacity=1))
             fig = go.Figure()
-            fig.add_trace(go.Scatter(x=dom["carbon"], y=dom["heat"], mode="markers", name="Dominated", legendrank=2,
-                                     marker=dict(color="#B9C1BC", size=8), hoverinfo="skip",
+            gx, gy = "carbon_gain", "heat_gain"
+            xs = pd.concat([df[gx], pd.Series([0.0])]); ys = pd.concat([df[gy], pd.Series([0.0])])
+            pad_x = max((xs.max() - xs.min()) * 0.08, 1.0); pad_y = max((ys.max() - ys.min()) * 0.08, 1.0)
+            x0, x1 = xs.min() - pad_x, xs.max() + pad_x
+            y0, y1 = ys.min() - pad_y, ys.max() + pad_y
+            # Shade the area that beats growth alone on both objectives.
+            if x1 > 0 and y1 > 0:
+                fig.add_shape(type="rect", x0=max(x0, 0), y0=max(y0, 0), x1=x1, y1=y1, line=dict(width=0),
+                              fillcolor="rgba(31,107,82,0.07)", layer="below")
+            fig.add_hline(y=0, line=dict(color="#9AA39E", width=1, dash="dot"))
+            fig.add_vline(x=0, line=dict(color="#9AA39E", width=1, dash="dot"))
+            hover = ("Carbon benefit %{x:,.0f} tCO₂e/yr<br>Heat relief %{y:,.0f} residents<br>"
+                     "Wetlands %{customdata[0]:.0f} ha · trees %{customdata[1]:.0f} ha · roofs %{customdata[2]:.0f} ha"
+                     "<br>Infill %{customdata[3]:.0f}%")
+            cd_cols = ["wetland_ha", "canopy_ha", "roof_ha", "infill"]
+            dom_all = df[~df["pareto"]]
+            dom = dom_all.sample(n=min(60, len(dom_all)), random_state=1)
+            keep = dict(marker=dict(opacity=1))
+            fig.add_trace(go.Scatter(x=dom[gx], y=dom[gy], mode="markers", name="Other placements", legendrank=3,
+                                     customdata=dom[cd_cols], hovertemplate=hover + "<extra></extra>",
+                                     marker=dict(color="#C9D0CB", size=9, line=dict(color="#FFFFFF", width=1)),
                                      selected=keep, unselected=keep))
-            fig.add_trace(go.Scatter(x=front["carbon"], y=front["heat"], mode="lines+markers", name="Pareto-optimal", legendrank=1,
-                                     line=dict(color="#1F6B52", width=2, shape="spline"),
-                                     marker=dict(color="#1F6B52", size=11), selected=keep, unselected=keep,
-                                     hovertemplate="Carbon reduction %{x:,.0f} tCO₂e/yr<br>Heat relief %{y:,.0f} residents"
-                                                   "<extra>Click to select</extra>"))
-            fig.add_trace(go.Scatter(x=[sel.carbon], y=[sel.heat], mode="markers", name="Selected", legendrank=3, hoverinfo="skip",
-                                     marker=dict(color="#B5541C", size=13, line=dict(color="#FFFFFF", width=3)),
+            fig.add_trace(go.Scatter(x=front[gx], y=front[gy], mode="lines+markers", name="Best trade-offs", legendrank=1,
+                                     customdata=front[cd_cols], hovertemplate=hover + "<extra>Click to select</extra>",
+                                     line=dict(color="#1F6B52", width=3, shape="spline"),
+                                     marker=dict(color="#1F6B52", size=14, line=dict(color="#FFFFFF", width=2)),
                                      selected=keep, unselected=keep))
-            fig.add_trace(go.Scatter(x=[sel.carbon], y=[sel.heat], mode="markers", showlegend=False, hoverinfo="skip",
-                                     marker=dict(symbol="circle-open", color="#B5541C", size=22, line=dict(width=2)),
+            fig.add_trace(go.Scatter(x=[0], y=[0], mode="markers+text", name="Growth alone (no NBS)", legendrank=4,
+                                     text=["Growth alone"], textposition="bottom left", hoverinfo="skip",
+                                     textfont=dict(size=12, color="#5B6560"),
+                                     marker=dict(symbol="diamond", color="#5B6560", size=13), selected=keep, unselected=keep))
+            fig.add_trace(go.Scatter(x=[sel[gx]], y=[sel[gy]], mode="markers", name="Selected", legendrank=2, hoverinfo="skip",
+                                     marker=dict(color="#B5541C", size=18, line=dict(color="#FFFFFF", width=3)),
                                      selected=keep, unselected=keep))
-            fig.add_annotation(x=sel.carbon, y=sel.heat, yshift=26, text="<b>Selected</b>", showarrow=False,
-                               font=dict(color="#FFFFFF", size=12), bgcolor="#16211C", borderpad=4)
-            fig.update_layout(height=440, margin=dict(l=10, r=10, t=10, b=10), plot_bgcolor="#FFFFFF",
+            fig.add_annotation(x=sel[gx], y=sel[gy], yshift=26, text="<b>Selected</b>", showarrow=False,
+                               font=dict(color="#FFFFFF", size=13), bgcolor="#16211C", borderpad=5)
+            axis = dict(gridcolor="#EEF0ED", zeroline=False, showline=True, linecolor="#9AA39E",
+                        tickfont=dict(size=13, color="#3D4842"), title_font=dict(size=14, color="#16211C"))
+            fig.update_layout(height=520, margin=dict(l=10, r=10, t=10, b=10), plot_bgcolor="#FFFFFF",
                               paper_bgcolor="#FFFFFF", clickmode="event+select", dragmode=False,
-                              legend=dict(orientation="h", y=-0.2, x=0, font=dict(size=11)),
-                              xaxis=dict(title="Carbon reduction, tCO₂e per year", gridcolor="#EEF0ED",
-                                         zeroline=False, showline=True, linecolor="#9AA39E"),
-                              yaxis=dict(title="Residents moved out of the hottest 10% of cells", gridcolor="#EEF0ED",
-                                         zeroline=False, showline=True, linecolor="#9AA39E"))
+                              font=dict(family="Source Sans 3, sans-serif"),
+                              hoverlabel=dict(bgcolor="#16211C", font=dict(color="#FFFFFF", size=13)),
+                              legend=dict(orientation="h", y=-0.16, x=0, font=dict(size=13)),
+                              xaxis=dict(title="Carbon benefit vs. growth alone, tCO₂e per year  →", range=[x0, x1], **axis),
+                              yaxis=dict(title="Heat relief vs. growth alone, residents  →", range=[y0, y1], **axis))
             st.plotly_chart(fig, key=chart_key, on_select="rerun", selection_mode="points", width="stretch",
                             config={"displayModeBar": False})
-            st.caption(f"{len(df)} feasible placements within {st.session_state['opt_budget']} ha; "
-                       f"{len(front)} are Pareto-optimal. Showing {len(dom)} of {len(dom_all)} dominated placements.")
+            note = ("one placement beats all others on both, so there is no trade-off within this budget"
+                    if len(front) == 1 else f"{len(front)} are best trade-offs: none of the others beats them on both")
+            st.caption(f"{len(df)} feasible placements within {st.session_state['opt_budget']} ha; {note}. "
+                       "Growth alone: the housing set in the sidebar with no trees, roofs or wetlands.")
 
         with o_right, st.container(key="opt_right"):
-            st.markdown(selected_panel_html(sel.carbon, sel.heat, sel.wetland_ha, sel.canopy_ha, sel.roof_ha,
+            st.markdown(selected_panel_html(sel.carbon_gain, sel.heat_gain, sel.wetland_ha, sel.canopy_ha, sel.roof_ha,
                                             sel.infill, sel.land_ha, int(st.session_state["opt_budget"])),
                         unsafe_allow_html=True)
 

@@ -221,6 +221,26 @@ section[data-testid="stSidebar"] [data-testid="stFormSubmitButton"] button:hover
 .cmp-note .h { font-size: 17px !important; } .cmp-note .p { font-size: 14.5px !important; }
 .cmp-table { table-layout: fixed; }
 .cmp-table td.today .val { font-size: 14px; line-height: 1.4; }
+/* optimiser: three cards of equal height, larger text */
+[data-testid="stHorizontalBlock"]:has(.st-key-opt_left) { align-items: stretch; }
+[data-testid="stHorizontalBlock"]:has(.st-key-opt_left) > [data-testid="stColumn"] > div,
+[data-testid="stHorizontalBlock"]:has(.st-key-opt_left) > [data-testid="stColumn"] > div > div { height: 100%; }
+.st-key-opt_left, .st-key-opt_mid, .st-key-opt_right { height: 100%; box-shadow: var(--shadow); border-radius: 14px !important;
+  padding: 22px !important; }
+.st-key-opt_left [data-testid="stWidgetLabel"] p, .st-key-opt_left label p { font-size: 14.5px !important; }
+.st-key-opt_mid .card-sub { font-size: 14px !important; line-height: 1.5; }
+.tile { padding: 14px 14px 12px !important; border-radius: 10px !important; background: #F5F7F4 !important; }
+.tile .l { font-size: 13.5px !important; font-weight: 600; }
+.tile .v { font-size: 30px !important; }
+.tile .u { font-size: 12.5px !important; }
+.measures-h { font-size: 14.5px !important; margin-top: 4px; }
+.measures li, .measures li span, .measures li b { font-size: 14.5px !important; }
+.measures li { padding: 9px 0 !important; }
+.measures .dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 8px; vertical-align: 0; }
+.budget { margin: 6px 0 10px; }
+.budget .bl { display: flex; justify-content: space-between; font-size: 14.5px; margin-bottom: 6px; }
+.budget .track { height: 8px; border-radius: 4px; background: #EEF0ED; }
+.budget .bar { height: 8px; border-radius: 4px; background: #1F6B52; }
 </style>
 """
 
@@ -440,18 +460,27 @@ def notes_html(notes: list[tuple[str, str]]) -> str:
 
 def selected_panel_html(carbon: float, heat: float, wet: float, trees: float, roofs: float, infill: float,
                         land: float, budget: int) -> str:
+    """carbon and heat are gains over growth alone (positive = better)."""
+    def tile(label, v, unit, dec=0):
+        ink = GREEN_INK if v > 0 else (ORANGE_INK if v < 0 else NEUTRAL_INK)
+        word = "better" if v > 0 else ("worse" if v < 0 else "same")
+        return (f'<div class="tile"><div class="l">{label}</div><div class="v" style="color:{ink}">{fmt(v, dec)}</div>'
+                f'<div class="u">{unit} · {word} than growth alone</div></div>')
+    pct = min(100, round(100 * land / budget)) if budget else 0
     return (
-        '<div class="card-title" style="font-size:18px">Selected placement</div>'
+        '<div class="sec-label">Selected placement</div>'
+        '<div class="card-title" style="margin-bottom:10px">What this option does</div>'
         '<div class="tiles">'
-        f'<div class="tile"><div class="l">Carbon</div><div class="v">{fmt(-carbon)}</div><div class="u">tCO₂e per year</div></div>'
-        f'<div class="tile"><div class="l">Heat relief</div><div class="v">{heat:,.0f}</div><div class="u">residents</div></div>'
-        '</div><div class="measures-h">Measures</div><ul class="measures">'
-        f'<li><span>Wetlands on farmland near water</span><b>{wet:.0f} ha</b></li>'
-        f'<li><span>Street and park trees, hottest blocks</span><b>{trees:.0f} ha</b></li>'
-        f'<li><span>Green roofs, flat roofs in the centre</span><b>{roofs:.0f} ha</b></li>'
-        f'<li><span>Infill near the station</span><b>{infill:.0f}%</b></li>'
-        f'<li><span>Land used</span><b>{land:.0f} of {budget} ha</b></li>'
+        + tile("Carbon benefit", carbon, "tCO₂e a year")
+        + tile("Heat relief", heat, "residents")
+        + '</div><div class="measures-h">Measures</div><ul class="measures">'
+        f'<li><span><i class="dot" style="background:#6FB3A8"></i>Wetlands on farmland near water</span><b>{wet:.0f} ha</b></li>'
+        f'<li><span><i class="dot" style="background:#4F8F5F"></i>Street and park trees, hottest blocks</span><b>{trees:.0f} ha</b></li>'
+        f'<li><span><i class="dot" style="background:#8FBF6A"></i>Green roofs, flat roofs in the centre</span><b>{roofs:.0f} ha</b></li>'
+        f'<li><span><i class="dot" style="background:#B2182B"></i>Infill near stations</span><b>{infill:.0f}%</b></li>'
         '</ul>'
+        f'<div class="budget"><div class="bl"><span>Land used</span><b>{land:.0f} of {budget} ha</b></div>'
+        f'<div class="track"><div class="bar" style="width:{pct}%"></div></div></div>'
         '<p class="small-note">Central values. Load it as a scenario to see ranges and test errors on the Map tab.</p>'
     )
 
