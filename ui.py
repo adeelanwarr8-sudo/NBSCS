@@ -195,7 +195,7 @@ table.src-table th:nth-child(3) { width: 22%; } table.src-table th:nth-child(4) 
 /* sidebar: always open, Run analysis button stays in view while scrolling the levers */
 [data-testid="stSidebarCollapseButton"], [data-testid="stSidebarCollapsedControl"], [data-testid="stExpandSidebarButton"],
 [data-testid="stSidebarHeader"] button { display: none !important; }
-section[data-testid="stSidebar"] { min-width: 320px !important; max-width: 320px !important; transform: none !important; visibility: visible !important; }
+section[data-testid="stSidebar"] { min-width: 360px !important; max-width: 360px !important; transform: none !important; visibility: visible !important; }
 section[data-testid="stSidebar"] [data-testid="stForm"] [data-testid="stElementContainer"]:has([data-testid="stFormSubmitButton"]),
 section[data-testid="stSidebar"] [data-testid="stForm"] div:has(> [data-testid="stFormSubmitButton"]) {
   position: sticky; bottom: 0; z-index: 10; padding: 12px 0 14px; background: linear-gradient(to bottom, rgba(255,255,255,0), #FFFFFF 35%); }
@@ -204,6 +204,9 @@ section[data-testid="stSidebar"] [data-testid="stFormSubmitButton"] button { hei
 section[data-testid="stSidebar"] [data-testid="stFormSubmitButton"] button:hover { background: #18573F; color: #FFFFFF; }
 .run-hint { font-size: 13px; color: var(--ink2); background: #EEF5F1; border-left: 3px solid #1F6B52; padding: 8px 10px;
   border-radius: 6px; margin: 4px 0 10px; }
+/* main area fills the space next to the sidebar: no wide side gutters */
+.block-container, [data-testid="stMainBlockContainer"] { max-width: none !important; padding-left: 1.6rem !important;
+  padding-right: 1.6rem !important; }
 </style>
 """
 
