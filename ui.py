@@ -207,6 +207,18 @@ section[data-testid="stSidebar"] [data-testid="stFormSubmitButton"] button:hover
 /* main area fills the space next to the sidebar: no wide side gutters */
 .block-container, [data-testid="stMainBlockContainer"] { max-width: none !important; padding-left: 1.6rem !important;
   padding-right: 1.6rem !important; }
+/* compare table: larger text, baseline column shows today's level */
+.cmp-table { font-size: 15px !important; }
+.cmp-table th { font-size: 14px !important; color: var(--ink2) !important; }
+.cmp-table th[scope=col] { font-size: 15px !important; color: var(--ink) !important; }
+.cmp-table th[scope=row] { font-size: 15px !important; font-weight: 600 !important; }
+.cmp-table .unit { font-size: 13px !important; }
+.cmp-table .val { font-size: 16px; }
+.cmp-table td.today { background: #F7F9F6; }
+.cmp-table td.today .val { color: var(--ink2); font-weight: 500; font-size: 14.5px; }
+.cmp-table .track, .cmp-table .bar { height: 8px !important; border-radius: 4px !important; }
+.cmp-card .n { font-size: 19px !important; } .cmp-card .d { font-size: 14px !important; }
+.cmp-note .h { font-size: 17px !important; } .cmp-note .p { font-size: 14.5px !important; }
 </style>
 """
 
@@ -385,14 +397,22 @@ def scenario_cards_html(cards: list[tuple[str, str]]) -> str:
     return f'<div class="cmp-cards">{"".join(parts)}</div>'
 
 
-def compare_table_html(names: list[str], rows: list[tuple[str, str, list[float], bool, int]]) -> str:
-    """rows: (indicator, unit, value per scenario, lower_is_better, decimals)."""
-    head = "".join(f'<th scope="col">{html.escape(n)}</th>' for n in names)
+def compare_table_html(names: list[str], rows: list[tuple], base_cols: list[int] | None = None) -> str:
+    """rows: (indicator, unit, change per scenario, lower_is_better, decimals[, today's level in words]).
+    Columns in base_cols are the baseline: they show today's level instead of a change of zero."""
+    base_cols = set(base_cols or [])
+    head = "".join(f'<th scope="col">{html.escape(n)}{"<div class=unit>today</div>" if i in base_cols else "<div class=unit>change from today</div>"}</th>'
+                   for i, n in enumerate(names))
     body = []
-    for title, unit, vals, lower, dec in rows:
-        vmax = max((abs(v) for v in vals), default=0) or 1
+    for row in rows:
+        title, unit, vals, lower, dec = row[:5]
+        today = row[5] if len(row) > 5 else ""
+        vmax = max((abs(v) for i, v in enumerate(vals) if i not in base_cols), default=0) or 1
         cells = []
-        for v in vals:
+        for i, v in enumerate(vals):
+            if i in base_cols:
+                cells.append(f'<td class="today"><div class="val">{html.escape(today or "reference")}</div></td>')
+                continue
             if abs(v) < 1e-9:
                 ink, text = "#5B6560", "0"
             else:

@@ -556,7 +556,8 @@ with tab_cmp:
 
     st.markdown(f"### Compare scenarios · {study.municipality}")
     st.caption(f"All {len(results)} scenarios aim to house {lv.demand:,} new residents by 2040 "
-               "(any shortfall shows under Residents not housed). Changes are shown against the baseline.")
+               "(any shortfall shows under Residents not housed). The Baseline column shows today's level; the other "
+               "columns show the change from it. Green is better than today, orange worse.")
     st.markdown(scenario_cards_html([(s["name"], lever_summary(s["levers"])) for s, _, _ in results]),
                 unsafe_allow_html=True)
 
@@ -564,12 +565,16 @@ with tab_cmp:
     for idx, k0 in enumerate(results[0][2]):
         vals = [s_k[idx].central for _, _, s_k in results]
         title = {"nexp": "Nitrogen export to receiving waters"}.get(k0.key, k0.title)
-        table_rows.append((title, k0.unit, vals, k0.lower_is_better, k0.decimals))
+        unit = "weighted ha" if k0.key == "qloss" else k0.unit  # the card's unit also counts the baseline's hectares
+        table_rows.append((title, unit, vals, k0.lower_is_better, k0.decimals, k0.today))
         if k0.key == "nexp":
             table_rows.append(("Phosphorus export", "kg P per year",
-                               [next(k for k in s_k if k.key == "nexp").extra or 0.0 for _, _, s_k in results], True, 1))
-    table_rows.append(("Residents not housed", "persons", [float(s_sc.unmet_residents) for _, s_sc, _ in results], True, 0))
-    st.markdown(compare_table_html(names, table_rows), unsafe_allow_html=True)
+                               [next(k for k in s_k if k.key == "nexp").extra or 0.0 for _, _, s_k in results], True, 1,
+                               k0.today_extra))
+    table_rows.append(("Residents not housed", "persons", [float(s_sc.unmet_residents) for _, s_sc, _ in results],
+                       True, 0, "none"))
+    base_cols = [i for i, (s, _, _) in enumerate(results) if not s["levers"]]
+    st.markdown(compare_table_html(names, table_rows, base_cols), unsafe_allow_html=True)
 
     # Plain-language trade-offs: what each scenario leads and trails on, among the non-baseline scenarios.
     scen = [(s["name"], {k.key: (k.central, k.lower_is_better) for k in s_k}) for s, _, s_k in results if s["levers"]]
@@ -594,9 +599,9 @@ with tab_cmp:
     removable = [s["name"] for s in saved_list if s["levers"]]
     if removable:
         with st.expander("Manage scenarios"):
-            rc1, rc2 = st.columns([3, 1])
+            rc1, rc2, _ = st.columns([2, 1, 2], vertical_alignment="bottom")
             to_remove = rc1.selectbox("Remove a scenario", removable)
-            if rc2.button("Remove", width="stretch"):
+            if rc2.button("Remove", width="stretch", icon=":material/delete:"):
                 st.session_state["saved"] = [s for s in saved_list if s["name"] != to_remove]
                 st.rerun()
 

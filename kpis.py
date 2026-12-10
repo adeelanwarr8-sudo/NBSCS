@@ -45,6 +45,8 @@ class Kpi:
     note: str = ""
     error: str = ""          # test error of an emulated result, shown on its card
     extra: float | None = None  # a second value carried with the card (P export on the N card)
+    today: str = ""             # the current level in words, shown in the baseline column of Compare
+    today_extra: str = ""       # the same for the second value (P on the N card)
 
 
 def _err_fmt(v: float) -> str:
@@ -139,6 +141,26 @@ def compute_kpis(grid: Grid, sc: Scenario, lv: Levers, acc: Accounting, ranges: 
         cool_note, n_note = "Illustrative: no surrogate for this study area", f"P: {fmt(p_exp)} kg per year (illustrative)"
         method = "Illustrative"
 
+    # Today's levels, for the baseline column of the Compare tab.
+    import json
+    import re
+    today = {"stock": f"{cr.stock_base_tc / 1e6:,.2f} Mt C stored",
+             "avoided": f"{tr.vkt_area_mean:,.0f} km by car per resident a year",
+             "qloss": "none", "take": "none", "flux": "reference (only changes are modelled)"}
+    if method == "Emulated":
+        today["cool"] = cool_note.rsplit("baseline ", 1)[-1] + " on a hot day"
+    m_hot = re.search(r"Baseline: ([\d,]+) residents", hot_note or "")
+    if m_hot:
+        today["hot"] = f"{m_hot.group(1)} residents"
+    try:
+        ndr = json.loads((surrogate.HERE / "ndr_baseline.json").read_text()).get(grid.place, {}).get("study_area", {})
+        sb_full = method == "Emulated" and surrogate.bundle(grid).covered.sum() >= 0.95 * grid.mask.sum()
+        if ndr and sb_full:
+            today["nexp"] = f"{ndr['n_total_export']['kg_per_year']:,.0f} kg N a year"
+            today["p_today"] = f"{ndr['p_surface_export']['kg_per_year']:,.0f} kg P a year"
+    except (OSError, KeyError, ValueError, AttributeError):
+        pass
+
     # Farmland (Section 8.2): farmland.py, weights in farmland_weights.csv.
     fr = farmland.evaluate(grid, sc.cls, sc.edge_mask)
     q_loss = fr.weighted_ha
@@ -148,7 +170,7 @@ def compute_kpis(grid: Grid, sc: Scenario, lv: Levers, acc: Accounting, ranges: 
         a, b = _band(v, lo, hi)
         return Kpi(key, title, v, a, b, unit, module, method, lower, dec, note)
 
-    return [
+    out = [
         Kpi("flux", "Net carbon flux", flux, min(unc["flux"]), max(unc["flux"]), "tCO₂e per year", "Carbon",
             "Exact", True, 0, flux_note),
         Kpi("stock", "Change in carbon stock", stock, min(unc["stock"]), max(unc["stock"]), "tCO₂, one-off",
@@ -167,6 +189,11 @@ def compute_kpis(grid: Grid, sc: Scenario, lv: Levers, acc: Accounting, ranges: 
         Kpi("take", "Greenfield land take", fr.take_ha, fr.take_ha, fr.take_ha, "ha built on non-built land",
             "Farmland", "Exact", True, 0, take_note),
     ]
+    for kp in out:
+        kp.today = today.get(kp.key, "")
+        if kp.key == "nexp":
+            kp.today_extra = today.get("p_today", "")
+    return out
 
 
 def phosphorus_export(sc: Scenario) -> float:
