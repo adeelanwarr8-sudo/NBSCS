@@ -104,7 +104,7 @@ def summary_pdf(grid: Grid, sc, lv: Levers, kpis, settings: dict, study_name: st
             fig.text(0.09, y, k.title, fontsize=9, weight="bold")
             fig.text(0.55, y, f"{fmt(k.central, k.decimals)} {k.unit}", fontsize=9)
             y -= 0.018
-            fig.text(0.11, y, f"{fmt(k.low, k.decimals)} to {fmt(k.high, k.decimals)} · {k.module} · {k.method}"
+            fig.text(0.11, y, f"{fmt(k.low, k.decimals)} to {fmt(k.high, k.decimals)} · {k.module}{'' if k.method == 'Exact' else ' · ' + k.method}"
                      + (f" · test {k.error}" if k.error else ""), fontsize=7.5, color="#555")
             y -= 0.026
         if sc.unmet_residents:

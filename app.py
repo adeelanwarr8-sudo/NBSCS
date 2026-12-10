@@ -515,7 +515,7 @@ with tab_map:
         st.error(f"**{sc.unmet_residents:,} residents not housed.** Raise infill or relax the edge "
                  f"restriction to meet the {lv.demand:,} target.")
     st.markdown(kpi_cards(kpis), unsafe_allow_html=True)
-    st.markdown('<p class="small-note">Exact: computed live from parameter tables. Emulated: fast estimate trained on '
+    st.markdown('<p class="small-note">Green numbers are better than today, orange worse. Emulated: fast estimate trained on '
                 'runs of a detailed model, shown with its test error. Land conversions are counted once, in carbon.</p>',
                 unsafe_allow_html=True)
     if grid.real:

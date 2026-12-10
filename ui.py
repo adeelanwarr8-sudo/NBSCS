@@ -181,8 +181,43 @@ table.src-table th:nth-child(3) { width: 22%; } table.src-table th:nth-child(4) 
 .legend .ln span { display: block; width: 24px; height: 3px; border-radius: 2px; }
 .legend .dt { display: inline-block; width: 14px; height: 14px; border-radius: 50%; margin: 0 12px 0 3px;
   box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 3px rgba(0,0,0,.15); }
+/* result cards: larger text, plain-language line */
+.kpi { padding: 18px 18px 16px !important; gap: 6px !important; }
+.kpi .t { font-size: 15px !important; min-height: 38px !important; color: var(--ink) !important; }
+.kpi .v { font-size: 34px !important; }
+.kpi .u { font-size: 13.5px !important; color: var(--muted) !important; }
+.kpi .m { font-size: 14.5px; line-height: 1.4; color: var(--ink); padding: 8px 10px; background: #F5F7F4; border-radius: 8px; margin: 4px 0 2px; }
+.kpi .m b { font-weight: 700; margin-right: 2px; }
+.kpi .m b.better { color: #1F6B52; } .kpi .m b.worse { color: #B5541C; } .kpi .m b.same { color: #5B6560; }
+.kpi .r { font-size: 13px !important; line-height: 1.5 !important; color: var(--ink2) !important; }
+.tag { font-size: 12px !important; padding: 3px 10px !important; }
+.kpi-grid { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)) !important; gap: 16px !important; }
 </style>
 """
+
+
+# Plain-language reading of each card's number: (if the value is negative, if positive). {v} is the size.
+MEANINGS = {
+    "flux": ("{v} tCO₂e a year less released than today", "{v} tCO₂e a year more released than today"),
+    "stock": ("{v} t CO₂ lost from trees and soil", "{v} t CO₂ more stored in trees and soil"),
+    "avoided": ("{v} tCO₂e a year more car emissions", "{v} tCO₂e a year of car emissions avoided"),
+    "cool": ("{v} °C cooler where people live", "{v} °C warmer where people live"),
+    "hot": ("{v} fewer residents live in the hottest places", "{v} more residents live in the hottest places"),
+    "nexp": ("{v} kg less nitrogen reaching streams each year", "{v} kg more nitrogen reaching streams each year"),
+    "qloss": ("{v} weighted ha of arable land gained", "{v} weighted ha of arable land lost"),
+    "take": ("{v} ha of built land returned to nature", "{v} ha of undeveloped land built on"),
+}
+
+
+def kpi_meaning(k: Kpi) -> str:
+    """'Better' or 'Worse' than today, and what the number means, in words."""
+    if abs(k.central) < 0.5 * 10 ** -k.decimals:
+        return '<b class="same">No change</b> from today'
+    better = (k.central < 0) == k.lower_is_better
+    neg, pos = MEANINGS.get(k.key, ("{v} lower than today", "{v} higher than today"))
+    text = (neg if k.central < 0 else pos).format(v=fmt(abs(k.central), k.decimals).lstrip("+"))
+    word = '<b class="better">Better</b>' if better else '<b class="worse">Worse</b>'
+    return f"{word} · {html.escape(text)}"
 
 
 def kpi_cards(kpis: list[Kpi], emulated_error: str = "error not available") -> str:
@@ -199,7 +234,7 @@ def kpi_cards(kpis: list[Kpi], emulated_error: str = "error not available") -> s
             if k.note:
                 rng += f" · {k.note}"
         if k.method == "Exact":
-            method_tag = '<span class="tag tag-exact">Exact</span>'
+            method_tag = ""
         elif k.method == "Emulated":
             method_tag = f'<span class="tag tag-emu">Emulated · test {html.escape(k.error or emulated_error)}</span>'
         else:
@@ -207,7 +242,9 @@ def kpi_cards(kpis: list[Kpi], emulated_error: str = "error not available") -> s
         out.append(
             f'<div class="kpi"><span class="t">{html.escape(k.title)}</span>'
             f'<span class="v" style="color:{ink}">{fmt(k.central, k.decimals)}</span>'
-            f'<span class="u">{html.escape(k.unit)}</span><span class="r">{html.escape(rng)}</span>'
+            f'<span class="u">{html.escape(k.unit)}</span>'
+            f'<span class="m">{kpi_meaning(k)}</span>'
+            f'<span class="r">{html.escape(rng)}</span>'
             f'<div class="tags"><span class="tag tag-mod">{html.escape(k.module)}</span>{method_tag}</div></div>'
         )
     out.append("</div>")
