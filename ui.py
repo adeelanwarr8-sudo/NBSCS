@@ -219,6 +219,8 @@ section[data-testid="stSidebar"] [data-testid="stFormSubmitButton"] button:hover
 .cmp-table .track, .cmp-table .bar { height: 8px !important; border-radius: 4px !important; }
 .cmp-card .n { font-size: 19px !important; } .cmp-card .d { font-size: 14px !important; }
 .cmp-note .h { font-size: 17px !important; } .cmp-note .p { font-size: 14.5px !important; }
+.cmp-table { table-layout: fixed; }
+.cmp-table td.today .val { font-size: 14px; line-height: 1.4; }
 </style>
 """
 
@@ -401,7 +403,11 @@ def compare_table_html(names: list[str], rows: list[tuple], base_cols: list[int]
     """rows: (indicator, unit, change per scenario, lower_is_better, decimals[, today's level in words]).
     Columns in base_cols are the baseline: they show today's level instead of a change of zero."""
     base_cols = set(base_cols or [])
-    head = "".join(f'<th scope="col">{html.escape(n)}{"<div class=unit>today</div>" if i in base_cols else "<div class=unit>change from today</div>"}</th>'
+    # Fixed widths: indicator 22%, baseline 14%, the scenarios share the rest.
+    n_scen = max(len(names) - len(base_cols), 1)
+    w_scen = (100 - 22 - 14 * len(base_cols)) / n_scen
+    head = "".join(f'<th scope="col" style="width:{14 if i in base_cols else w_scen:.1f}%">{html.escape(n)}'
+                   f'{"<div class=unit>today</div>" if i in base_cols else "<div class=unit>change from today</div>"}</th>'
                    for i, n in enumerate(names))
     body = []
     for row in rows:
@@ -422,7 +428,7 @@ def compare_table_html(names: list[str], rows: list[tuple], base_cols: list[int]
                          f'<div class="track"><div class="bar" style="width:{width}%;background:{ink}"></div></div></td>')
         body.append(f'<tr><th scope="row">{html.escape(title)}<div class="unit">{html.escape(unit)}</div></th>'
                     f'{"".join(cells)}</tr>')
-    return (f'<div class="cmp-wrap"><table class="cmp-table"><thead><tr><th scope="col" style="width:24%">Indicator</th>'
+    return (f'<div class="cmp-wrap"><table class="cmp-table"><thead><tr><th scope="col" style="width:22%">Indicator</th>'
             f'{head}</tr></thead><tbody>{"".join(body)}</tbody></table></div>')
 
 
