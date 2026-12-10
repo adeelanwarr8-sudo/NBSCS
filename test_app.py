@@ -27,5 +27,9 @@ def test_levers_change_results():
     at = _run()
     before = [str(m.value) for m in at.markdown if "kpi" in str(m.value)]
     at.sidebar.slider(key="wetland_ha").set_value(150).run()
+    pending = [str(m.value) for m in at.markdown if "kpi" in str(m.value)]
+    assert pending == before  # nothing changes until Run analysis is pressed
+    at.sidebar.slider(key="wetland_ha").set_value(150)
+    at.sidebar.button(key="run_analysis").click().run()
     after = [str(m.value) for m in at.markdown if "kpi" in str(m.value)]
     assert not at.exception and before != after

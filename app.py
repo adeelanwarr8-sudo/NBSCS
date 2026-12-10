@@ -182,33 +182,40 @@ with st.sidebar:
         st.session_state["demand"] = DEMAND_DEFAULT[_city]
         st.session_state["demand_city"] = _city
     st.session_state["demand"] = min(int(st.session_state["demand"]), DEMAND_MAX[_city])
-    st.number_input("New residents to house by 2040", min_value=0, max_value=DEMAND_MAX[_city],
-                    step=1000 if _city == "Stockholm" else 500, key="demand",
-                    help=f"Up to {DEMAND_MAX[_city]:,} in {_city}. Starts at {DEMAND_DEFAULT[_city]:,}, about the "
-                         "growth the municipality plans for by 2040.")
+    # Levers sit in a form: moving them changes nothing until Run analysis is pressed.
+    st.markdown('<div class="run-hint">Set the levers, then press <b>Run analysis</b> to update the map and '
+                'results.</div>', unsafe_allow_html=True)
+    with st.form("levers_form", border=False, enter_to_submit=False):
+        st.number_input("New residents to house by 2040", min_value=0, max_value=DEMAND_MAX[_city],
+                        step=1000 if _city == "Stockholm" else 500, key="demand",
+                        help=f"Up to {DEMAND_MAX[_city]:,} in {_city}. Starts at {DEMAND_DEFAULT[_city]:,}, about the "
+                             "growth the municipality plans for by 2040.")
 
-    st.markdown("### Growth levers")
-    st.slider("Infill share of new housing (%)", 0, 100, step=5, key="infill",
-              help="Share of the new residents housed by densifying low-density homes within 1 km of a rail, "
-                   "metro, tram or bus station, nearest the station first. The rest goes to the town edge.")
-    st.slider("Edge-growth restriction (%)", 0, 100, step=5, key="restrict",
-              help="Caps new building on farmland at the town edge.")
+        st.markdown("### Growth levers")
+        st.slider("Infill share of new housing (%)", 0, 100, step=5, key="infill",
+                  help="Share of the new residents housed by densifying low-density homes within 1 km of a rail, "
+                       "metro, tram or bus station, nearest the station first. The rest goes to the town edge.")
+        st.slider("Edge-growth restriction (%)", 0, 100, step=5, key="restrict",
+                  help="Caps new building on farmland at the town edge.")
 
-    st.markdown("### Nature-based solutions")
-    st.slider("Tree canopy increase (%)", 0, 40, step=5, key="canopy")
-    st.slider("Green roofs (% of eligible roofs)", 0, 60, step=5, key="roofs")
-    st.slider("Wetland restoration (ha)", 0, 150, step=10, key="wetland_ha",
-              help="Farmland closest to existing water and wetland first.")
-    n_corr = len(st.session_state.get("corridor", []))
-    st.caption(f"Green corridor: {n_corr} cells drawn" if n_corr else
-               "Green corridor: switch on *Draw a green corridor* above the map and lasso cells.")
+        st.markdown("### Nature-based solutions")
+        st.slider("Tree canopy increase (%)", 0, 40, step=5, key="canopy")
+        st.slider("Green roofs (% of eligible roofs)", 0, 60, step=5, key="roofs")
+        st.slider("Wetland restoration (ha)", 0, 150, step=10, key="wetland_ha",
+                  help="Farmland closest to existing water and wetland first.")
+        n_corr = len(st.session_state.get("corridor", []))
+        st.caption(f"Green corridor: {n_corr} cells drawn" if n_corr else
+                   "Green corridor: switch on *Draw a green corridor* above the map and lasso cells.")
 
-    st.markdown("### Accounting")
-    period = st.selectbox("Accounting period", [20, 30, 50], format_func=lambda y: f"{y} years", key="period")
-    gwp = st.selectbox("GWP set", ["AR5", "AR6"], format_func=lambda g: f"IPCC {g}", key="gwp")
-    ev = st.slider("Electric car share, 2040 (%)", 0, 100, step=10, key="ev_share",
-                   help="Share of car kilometres driven electrically. Today about 19% of cars registered in "
-                        "Stockholm municipality and 5% in Kristianstad are electric (Kolada, 2024).")
+        st.markdown("### Accounting")
+        period = st.selectbox("Accounting period", [20, 30, 50], format_func=lambda y: f"{y} years", key="period")
+        gwp = st.selectbox("GWP set", ["AR5", "AR6"], format_func=lambda g: f"IPCC {g}", key="gwp")
+        ev = st.slider("Electric car share, 2040 (%)", 0, 100, step=10, key="ev_share",
+                       help="Share of car kilometres driven electrically. Today about 19% of cars registered in "
+                            "Stockholm municipality and 5% in Kristianstad are electric (Kolada, 2024).")
+        st.form_submit_button("Run analysis", type="primary", width="stretch", icon=":material/play_arrow:", key="run_analysis",
+                              help="Updates the map and all results with the levers above.")
+    period, gwp, ev = st.session_state["period"], st.session_state["gwp"], st.session_state["ev_share"]
     acc = Accounting(period_years=period, gwp=gwp, ev_share=ev)
 
     st.markdown("### Scenarios")
@@ -221,8 +228,8 @@ with st.sidebar:
     st.caption(f"{len(saved)} of {MAX_SLOTS} slots used: " + ", ".join(s["name"] for s in saved))
     full = len(saved) >= MAX_SLOTS
     new_name = st.text_input("Scenario name", value=f"Scenario {len(saved) + 1}", disabled=full)
-    if st.button("All 4 slots used" if full else "Save as scenario", disabled=full, type="primary",
-                 width="stretch"):
+    if st.button("All 4 slots used" if full else "Save as scenario", disabled=full, width="stretch",
+                 icon=":material/bookmark_add:"):
         saved.append({"name": new_name.strip() or f"Scenario {len(saved) + 1}", "levers": asdict(current_levers())})
         st.rerun()
 
